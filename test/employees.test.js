@@ -26,6 +26,10 @@ function createPutRequest(url, body) {
   };
 }
 
+function createDeleteRequest(url) {
+  return { method: 'DELETE', url };
+}
+
 async function invokeHandler(handler, request) {
   const response = {
     headers: {},
@@ -178,6 +182,37 @@ test('PUT /api/v1/employees/:id returns 404 for an unknown employee', async () =
   const response = await invokeHandler(
     createAppHandler(),
     createPutRequest('/api/v1/employees/missing-employee', validEmployee)
+  );
+
+  assert.equal(response.statusCode, 404);
+  assert.deepEqual(JSON.parse(response.body), { error: 'employee not found' });
+});
+
+test('DELETE /api/v1/employees/:id removes the employee', async () => {
+  const handler = createAppHandler();
+  const created = JSON.parse((await invokeHandler(handler, createJsonRequest(validEmployee))).body);
+
+  const deleteResponse = await invokeHandler(
+    handler,
+    createDeleteRequest(`/api/v1/employees/${created.id}`)
+  );
+  const getResponse = await invokeHandler(
+    handler,
+    createGetRequest(`/api/v1/employees/${created.id}`)
+  );
+  const listResponse = await invokeHandler(handler, createGetRequest('/api/v1/employees'));
+
+  assert.equal(deleteResponse.statusCode, 204);
+  assert.equal(deleteResponse.body, undefined);
+  assert.equal(getResponse.statusCode, 404);
+  assert.deepEqual(JSON.parse(getResponse.body), { error: 'employee not found' });
+  assert.deepEqual(JSON.parse(listResponse.body), []);
+});
+
+test('DELETE /api/v1/employees/:id returns 404 for an unknown employee', async () => {
+  const response = await invokeHandler(
+    createAppHandler(),
+    createDeleteRequest('/api/v1/employees/missing-employee')
   );
 
   assert.equal(response.statusCode, 404);
