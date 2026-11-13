@@ -17,6 +17,12 @@ export class InMemoryEmployeeRepository {
   }
 
   async save(employee) {
+    const previousEmployee = this.employeesById.get(employee.id);
+
+    if (previousEmployee) {
+      this.employeesByEmail.delete(previousEmployee.email);
+    }
+
     this.employeesByEmail.set(employee.email, employee);
     this.employeesById.set(employee.id, employee);
   }

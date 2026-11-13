@@ -16,6 +16,16 @@ function createGetRequest(url) {
   return { method: 'GET', url };
 }
 
+function createPutRequest(url, body) {
+  return {
+    method: 'PUT',
+    url,
+    async *[Symbol.asyncIterator]() {
+      yield JSON.stringify(body);
+    }
+  };
+}
+
 async function invokeHandler(handler, request) {
   const response = {
     headers: {},
@@ -108,6 +118,66 @@ test('GET /api/v1/employees/:id returns 404 for an unknown employee', async () =
   const response = await invokeHandler(
     createAppHandler(),
     createGetRequest('/api/v1/employees/missing-employee')
+  );
+
+  assert.equal(response.statusCode, 404);
+  assert.deepEqual(JSON.parse(response.body), { error: 'employee not found' });
+});
+
+test('PUT /api/v1/employees/:id updates an employee and preserves its identifier', async () => {
+  const handler = createAppHandler();
+  const createResponse = await invokeHandler(handler, createJsonRequest(validEmployee));
+  const createdEmployee = JSON.parse(createResponse.body);
+  const updatedInput = {
+    ...validEmployee,
+    fullName: 'Olena Petrenko',
+    email: 'olena.petrenko@example.com'
+  };
+
+  const response = await invokeHandler(
+    handler,
+    createPutRequest(`/api/v1/employees/${createdEmployee.id}`, updatedInput)
+  );
+  const updatedEmployee = JSON.parse(response.body);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(updatedEmployee.id, createdEmployee.id);
+  assert.equal(updatedEmployee.fullName, updatedInput.fullName);
+  assert.equal(updatedEmployee.email, updatedInput.email);
+});
+
+test('PUT /api/v1/employees/:id rejects invalid employee data', async () => {
+  const handler = createAppHandler();
+  const created = JSON.parse((await invokeHandler(handler, createJsonRequest(validEmployee))).body);
+  const response = await invokeHandler(
+    handler,
+    createPutRequest(`/api/v1/employees/${created.id}`, { ...validEmployee, email: 'invalid' })
+  );
+
+  assert.equal(response.statusCode, 400);
+  assert.deepEqual(JSON.parse(response.body), { error: 'email must be valid' });
+});
+
+test('PUT /api/v1/employees/:id rejects an email used by another employee', async () => {
+  const handler = createAppHandler();
+  const first = JSON.parse((await invokeHandler(handler, createJsonRequest(validEmployee))).body);
+  await invokeHandler(
+    handler,
+    createJsonRequest({ ...validEmployee, email: 'ihor@example.com', fullName: 'Ihor Shevchenko' })
+  );
+  const response = await invokeHandler(
+    handler,
+    createPutRequest(`/api/v1/employees/${first.id}`, { ...validEmployee, email: 'ihor@example.com' })
+  );
+
+  assert.equal(response.statusCode, 409);
+  assert.deepEqual(JSON.parse(response.body), { error: 'email is already in use' });
+});
+
+test('PUT /api/v1/employees/:id returns 404 for an unknown employee', async () => {
+  const response = await invokeHandler(
+    createAppHandler(),
+    createPutRequest('/api/v1/employees/missing-employee', validEmployee)
   );
 
   assert.equal(response.statusCode, 404);

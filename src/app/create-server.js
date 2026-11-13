@@ -2,8 +2,10 @@ import { createServer } from 'node:http';
 import { CreateEmployeeService } from '../employees/application/create-employee-service.js';
 import { GetEmployeeService } from '../employees/application/get-employee-service.js';
 import { ListEmployeesService } from '../employees/application/list-employees-service.js';
+import { UpdateEmployeeService } from '../employees/application/update-employee-service.js';
 import {
   DuplicateEmployeeEmailError,
+  EmployeeEmailConflictError,
   EmployeeNotFoundError,
   EmployeeValidationError
 } from '../employees/domain/employee-errors.js';
@@ -38,7 +40,8 @@ function createDependencies() {
   return {
     createEmployeeService: new CreateEmployeeService(employeeRepository),
     getEmployeeService: new GetEmployeeService(employeeRepository),
-    listEmployeesService: new ListEmployeesService(employeeRepository)
+    listEmployeesService: new ListEmployeesService(employeeRepository),
+    updateEmployeeService: new UpdateEmployeeService(employeeRepository)
   };
 }
 
@@ -84,6 +87,35 @@ export function createAppHandler(dependencies = createDependencies()) {
       } catch (error) {
         if (error instanceof EmployeeNotFoundError) {
           sendJson(response, 404, { error: error.message });
+          return;
+        }
+
+        throw error;
+      }
+
+      return;
+    }
+
+    if (request.method === 'PUT' && employeeId) {
+      try {
+        const employee = await dependencies.updateEmployeeService.execute(
+          employeeId,
+          await readJsonBody(request)
+        );
+        sendJson(response, 200, employee);
+      } catch (error) {
+        if (error instanceof EmployeeValidationError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        if (error instanceof EmployeeNotFoundError) {
+          sendJson(response, 404, { error: error.message });
+          return;
+        }
+
+        if (error instanceof EmployeeEmailConflictError) {
+          sendJson(response, 409, { error: error.message });
           return;
         }
 
