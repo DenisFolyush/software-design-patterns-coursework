@@ -15,6 +15,8 @@ PUT /api/v1/employees/:id -> 200 updated employee record
 DELETE /api/v1/employees/:id -> 204 on successful deletion
 POST /api/v1/departments -> 201 department record
 GET /api/v1/departments -> 200 department records
+
+Employee create and update requests require a valid `departmentId` returned by the department API.
 ```
 
 ## Run locally
