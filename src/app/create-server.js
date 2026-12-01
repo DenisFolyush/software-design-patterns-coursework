@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { CreateEmployeeService } from '../employees/application/create-employee-service.js';
+import { DeleteEmployeeService } from '../employees/application/delete-employee-service.js';
 import { GetEmployeeService } from '../employees/application/get-employee-service.js';
 import { ListEmployeesService } from '../employees/application/list-employees-service.js';
 import { UpdateEmployeeService } from '../employees/application/update-employee-service.js';
@@ -39,6 +40,7 @@ function createDependencies() {
 
   return {
     createEmployeeService: new CreateEmployeeService(employeeRepository),
+    deleteEmployeeService: new DeleteEmployeeService(employeeRepository),
     getEmployeeService: new GetEmployeeService(employeeRepository),
     listEmployeesService: new ListEmployeesService(employeeRepository),
     updateEmployeeService: new UpdateEmployeeService(employeeRepository)
@@ -116,6 +118,23 @@ export function createAppHandler(dependencies = createDependencies()) {
 
         if (error instanceof EmployeeEmailConflictError) {
           sendJson(response, 409, { error: error.message });
+          return;
+        }
+
+        throw error;
+      }
+
+      return;
+    }
+
+    if (request.method === 'DELETE' && employeeId) {
+      try {
+        await dependencies.deleteEmployeeService.execute(employeeId);
+        response.writeHead(204);
+        response.end();
+      } catch (error) {
+        if (error instanceof EmployeeNotFoundError) {
+          sendJson(response, 404, { error: error.message });
           return;
         }
 

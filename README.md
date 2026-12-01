@@ -12,6 +12,7 @@ POST /api/v1/employees -> 201 employee record
 GET /api/v1/employees -> 200 employee records
 GET /api/v1/employees/:id -> 200 employee record
 PUT /api/v1/employees/:id -> 200 updated employee record
+DELETE /api/v1/employees/:id -> 204 on successful deletion
 ```
 
 ## Run locally
