@@ -13,6 +13,8 @@ GET /api/v1/employees -> 200 employee records
 GET /api/v1/employees/:id -> 200 employee record
 PUT /api/v1/employees/:id -> 200 updated employee record
 DELETE /api/v1/employees/:id -> 204 on successful deletion
+POST /api/v1/departments -> 201 department record
+GET /api/v1/departments -> 200 department records
 ```
 
 ## Run locally

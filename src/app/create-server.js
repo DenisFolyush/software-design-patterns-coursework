@@ -1,4 +1,11 @@
 import { createServer } from 'node:http';
+import { CreateDepartmentService } from '../departments/application/create-department-service.js';
+import { ListDepartmentsService } from '../departments/application/list-departments-service.js';
+import {
+  DepartmentValidationError,
+  DuplicateDepartmentNameError
+} from '../departments/domain/department-errors.js';
+import { InMemoryDepartmentRepository } from '../departments/infrastructure/in-memory-department-repository.js';
 import { CreateEmployeeService } from '../employees/application/create-employee-service.js';
 import { DeleteEmployeeService } from '../employees/application/delete-employee-service.js';
 import { GetEmployeeService } from '../employees/application/get-employee-service.js';
@@ -36,12 +43,15 @@ async function readJsonBody(request) {
 }
 
 function createDependencies() {
+  const departmentRepository = new InMemoryDepartmentRepository();
   const employeeRepository = new InMemoryEmployeeRepository();
 
   return {
+    createDepartmentService: new CreateDepartmentService(departmentRepository),
     createEmployeeService: new CreateEmployeeService(employeeRepository),
     deleteEmployeeService: new DeleteEmployeeService(employeeRepository),
     getEmployeeService: new GetEmployeeService(employeeRepository),
+    listDepartmentsService: new ListDepartmentsService(departmentRepository),
     listEmployeesService: new ListEmployeesService(employeeRepository),
     updateEmployeeService: new UpdateEmployeeService(employeeRepository)
   };
@@ -52,6 +62,32 @@ export function createAppHandler(dependencies = createDependencies()) {
     if (request.method === 'GET' && request.url === '/api/v1/health') {
       response.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
       response.end(HEALTH_RESPONSE);
+      return;
+    }
+
+    if (request.method === 'POST' && request.url === '/api/v1/departments') {
+      try {
+        const department = await dependencies.createDepartmentService.execute(await readJsonBody(request));
+        sendJson(response, 201, department);
+      } catch (error) {
+        if (error instanceof DepartmentValidationError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        if (error instanceof DuplicateDepartmentNameError) {
+          sendJson(response, 409, { error: error.message });
+          return;
+        }
+
+        throw error;
+      }
+
+      return;
+    }
+
+    if (request.method === 'GET' && request.url === '/api/v1/departments') {
+      sendJson(response, 200, await dependencies.listDepartmentsService.execute());
       return;
     }
 
