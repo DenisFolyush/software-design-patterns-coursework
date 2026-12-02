@@ -1,4 +1,7 @@
 import { createServer } from 'node:http';
+import { SubmitApplicationService } from '../applications/application/submit-application-service.js';
+import { ApplicationValidationError } from '../applications/domain/application-errors.js';
+import { InMemoryApplicationRepository } from '../applications/infrastructure/in-memory-application-repository.js';
 import { CheckInService } from '../attendance/application/check-in-service.js';
 import { CheckOutService } from '../attendance/application/check-out-service.js';
 import {
@@ -42,7 +45,7 @@ import { WorkScheduleValidationError } from '../work-schedules/domain/work-sched
 import { InMemoryWorkScheduleRepository } from '../work-schedules/infrastructure/in-memory-work-schedule-repository.js';
 import { CreateVacancyService } from '../vacancies/application/create-vacancy-service.js';
 import { ListVacanciesService } from '../vacancies/application/list-vacancies-service.js';
-import { VacancyValidationError } from '../vacancies/domain/vacancy-errors.js';
+import { VacancyNotFoundError, VacancyValidationError } from '../vacancies/domain/vacancy-errors.js';
 import { InMemoryVacancyRepository } from '../vacancies/infrastructure/in-memory-vacancy-repository.js';
 
 const HEALTH_RESPONSE = JSON.stringify({ status: 'ok' });
@@ -70,6 +73,7 @@ async function readJsonBody(request) {
 
 function createDependencies() {
   const departmentRepository = new InMemoryDepartmentRepository();
+  const applicationRepository = new InMemoryApplicationRepository();
   const attendanceRecordRepository = new InMemoryAttendanceRecordRepository();
   const employeeRepository = new InMemoryEmployeeRepository();
   const leaveRequestRepository = new InMemoryLeaveRequestRepository();
@@ -81,6 +85,7 @@ function createDependencies() {
     createEmployeeService: new CreateEmployeeService(employeeRepository, departmentRepository),
     createWorkScheduleService: new CreateWorkScheduleService(workScheduleRepository, employeeRepository),
     checkInService: new CheckInService(attendanceRecordRepository, employeeRepository),
+    submitApplicationService: new SubmitApplicationService(applicationRepository, vacancyRepository),
     checkOutService: new CheckOutService(attendanceRecordRepository),
     createVacancyService: new CreateVacancyService(vacancyRepository, departmentRepository),
     decideLeaveRequestService: new DecideLeaveRequestService(leaveRequestRepository),
@@ -183,6 +188,27 @@ export function createAppHandler(dependencies = createDependencies()) {
 
         if (error instanceof DepartmentNotFoundError) {
           sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        throw error;
+      }
+
+      return;
+    }
+
+    if (request.method === 'POST' && request.url === '/api/v1/applications') {
+      try {
+        const application = await dependencies.submitApplicationService.execute(await readJsonBody(request));
+        sendJson(response, 201, application);
+      } catch (error) {
+        if (error instanceof ApplicationValidationError || error instanceof EmployeeValidationError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        if (error instanceof VacancyNotFoundError) {
+          sendJson(response, 404, { error: error.message });
           return;
         }
 
