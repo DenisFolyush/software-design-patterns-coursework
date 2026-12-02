@@ -20,6 +20,8 @@ GET /api/v1/leave-requests -> 200 leave requests
 POST /api/v1/leave-requests/:id/approve -> 200 approved leave request
 POST /api/v1/leave-requests/:id/reject -> 200 rejected leave request
 
+Leave requests can be filtered with `employeeId` and `status` query parameters.
+
 Employee create and update requests require a valid `departmentId` returned by the department API.
 ```
 

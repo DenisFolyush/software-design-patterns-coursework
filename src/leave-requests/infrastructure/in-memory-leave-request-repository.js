@@ -11,13 +11,17 @@ export class InMemoryLeaveRequestRepository {
     return this.leaveRequestsById.get(id) ?? null;
   }
 
-  async findAll(employeeId) {
-    const leaveRequests = [...this.leaveRequestsById.values()];
+  async findAll({ employeeId, status }) {
+    let leaveRequests = [...this.leaveRequestsById.values()];
 
-    if (!employeeId) {
-      return leaveRequests;
+    if (employeeId) {
+      leaveRequests = leaveRequests.filter((leaveRequest) => leaveRequest.employeeId === employeeId);
     }
 
-    return leaveRequests.filter((leaveRequest) => leaveRequest.employeeId === employeeId);
+    if (status) {
+      leaveRequests = leaveRequests.filter((leaveRequest) => leaveRequest.status === status);
+    }
+
+    return leaveRequests;
   }
 }

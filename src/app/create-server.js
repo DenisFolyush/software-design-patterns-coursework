@@ -129,7 +129,21 @@ export function createAppHandler(dependencies = createDependencies()) {
     const requestUrl = new URL(request.url, 'http://localhost');
 
     if (request.method === 'GET' && requestUrl.pathname === '/api/v1/leave-requests') {
-      sendJson(response, 200, await dependencies.listLeaveRequestsService.execute(requestUrl.searchParams.get('employeeId')));
+      try {
+        const leaveRequests = await dependencies.listLeaveRequestsService.execute({
+          employeeId: requestUrl.searchParams.get('employeeId'),
+          status: requestUrl.searchParams.get('status')
+        });
+        sendJson(response, 200, leaveRequests);
+      } catch (error) {
+        if (error instanceof LeaveRequestValidationError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        throw error;
+      }
+
       return;
     }
 
