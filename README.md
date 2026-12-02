@@ -16,6 +16,11 @@ DELETE /api/v1/employees/:id -> 204 on successful deletion
 POST /api/v1/departments -> 201 department record
 GET /api/v1/departments -> 200 department records
 POST /api/v1/leave-requests -> 201 pending leave request
+GET /api/v1/leave-requests -> 200 leave requests
+POST /api/v1/leave-requests/:id/approve -> 200 approved leave request
+POST /api/v1/leave-requests/:id/reject -> 200 rejected leave request
+
+Leave requests can be filtered with `employeeId` and `status` query parameters.
 
 Employee create and update requests require a valid `departmentId` returned by the department API.
 ```

@@ -20,7 +20,13 @@ import {
 } from '../employees/domain/employee-errors.js';
 import { InMemoryEmployeeRepository } from '../employees/infrastructure/in-memory-employee-repository.js';
 import { SubmitLeaveRequestService } from '../leave-requests/application/submit-leave-request-service.js';
-import { LeaveRequestValidationError } from '../leave-requests/domain/leave-request-errors.js';
+import { DecideLeaveRequestService } from '../leave-requests/application/decide-leave-request-service.js';
+import { ListLeaveRequestsService } from '../leave-requests/application/list-leave-requests-service.js';
+import {
+  LeaveRequestNotFoundError,
+  LeaveRequestStateError,
+  LeaveRequestValidationError
+} from '../leave-requests/domain/leave-request-errors.js';
 import { InMemoryLeaveRequestRepository } from '../leave-requests/infrastructure/in-memory-leave-request-repository.js';
 
 const HEALTH_RESPONSE = JSON.stringify({ status: 'ok' });
@@ -54,10 +60,12 @@ function createDependencies() {
   return {
     createDepartmentService: new CreateDepartmentService(departmentRepository),
     createEmployeeService: new CreateEmployeeService(employeeRepository, departmentRepository),
+    decideLeaveRequestService: new DecideLeaveRequestService(leaveRequestRepository),
     deleteEmployeeService: new DeleteEmployeeService(employeeRepository),
     getEmployeeService: new GetEmployeeService(employeeRepository),
     listDepartmentsService: new ListDepartmentsService(departmentRepository),
     listEmployeesService: new ListEmployeesService(employeeRepository),
+    listLeaveRequestsService: new ListLeaveRequestsService(leaveRequestRepository),
     submitLeaveRequestService: new SubmitLeaveRequestService(leaveRequestRepository, employeeRepository),
     updateEmployeeService: new UpdateEmployeeService(employeeRepository, departmentRepository)
   };
@@ -109,6 +117,55 @@ export function createAppHandler(dependencies = createDependencies()) {
 
         if (error instanceof EmployeeNotFoundError) {
           sendJson(response, 404, { error: error.message });
+          return;
+        }
+
+        throw error;
+      }
+
+      return;
+    }
+
+    const requestUrl = new URL(request.url, 'http://localhost');
+
+    if (request.method === 'GET' && requestUrl.pathname === '/api/v1/leave-requests') {
+      try {
+        const leaveRequests = await dependencies.listLeaveRequestsService.execute({
+          employeeId: requestUrl.searchParams.get('employeeId'),
+          status: requestUrl.searchParams.get('status')
+        });
+        sendJson(response, 200, leaveRequests);
+      } catch (error) {
+        if (error instanceof LeaveRequestValidationError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        throw error;
+      }
+
+      return;
+    }
+
+    const leaveRequestAction = requestUrl.pathname.match(
+      /^\/api\/v1\/leave-requests\/([^/]+)\/(approve|reject)$/
+    );
+
+    if (request.method === 'POST' && leaveRequestAction) {
+      try {
+        const leaveRequest = await dependencies.decideLeaveRequestService.execute(
+          leaveRequestAction[1],
+          leaveRequestAction[2]
+        );
+        sendJson(response, 200, leaveRequest);
+      } catch (error) {
+        if (error instanceof LeaveRequestNotFoundError) {
+          sendJson(response, 404, { error: error.message });
+          return;
+        }
+
+        if (error instanceof LeaveRequestStateError) {
+          sendJson(response, 409, { error: error.message });
           return;
         }
 
