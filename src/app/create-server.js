@@ -28,6 +28,9 @@ import {
   LeaveRequestValidationError
 } from '../leave-requests/domain/leave-request-errors.js';
 import { InMemoryLeaveRequestRepository } from '../leave-requests/infrastructure/in-memory-leave-request-repository.js';
+import { CreateWorkScheduleService } from '../work-schedules/application/create-work-schedule-service.js';
+import { WorkScheduleValidationError } from '../work-schedules/domain/work-schedule-errors.js';
+import { InMemoryWorkScheduleRepository } from '../work-schedules/infrastructure/in-memory-work-schedule-repository.js';
 
 const HEALTH_RESPONSE = JSON.stringify({ status: 'ok' });
 
@@ -56,10 +59,12 @@ function createDependencies() {
   const departmentRepository = new InMemoryDepartmentRepository();
   const employeeRepository = new InMemoryEmployeeRepository();
   const leaveRequestRepository = new InMemoryLeaveRequestRepository();
+  const workScheduleRepository = new InMemoryWorkScheduleRepository();
 
   return {
     createDepartmentService: new CreateDepartmentService(departmentRepository),
     createEmployeeService: new CreateEmployeeService(employeeRepository, departmentRepository),
+    createWorkScheduleService: new CreateWorkScheduleService(workScheduleRepository, employeeRepository),
     decideLeaveRequestService: new DecideLeaveRequestService(leaveRequestRepository),
     deleteEmployeeService: new DeleteEmployeeService(employeeRepository),
     getEmployeeService: new GetEmployeeService(employeeRepository),
@@ -111,6 +116,27 @@ export function createAppHandler(dependencies = createDependencies()) {
         sendJson(response, 201, leaveRequest);
       } catch (error) {
         if (error instanceof LeaveRequestValidationError || error instanceof EmployeeValidationError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        if (error instanceof EmployeeNotFoundError) {
+          sendJson(response, 404, { error: error.message });
+          return;
+        }
+
+        throw error;
+      }
+
+      return;
+    }
+
+    if (request.method === 'POST' && request.url === '/api/v1/work-schedules') {
+      try {
+        const workSchedule = await dependencies.createWorkScheduleService.execute(await readJsonBody(request));
+        sendJson(response, 201, workSchedule);
+      } catch (error) {
+        if (error instanceof WorkScheduleValidationError || error instanceof EmployeeValidationError) {
           sendJson(response, 400, { error: error.message });
           return;
         }
