@@ -1,4 +1,13 @@
 import { createServer } from 'node:http';
+import { CheckInService } from '../attendance/application/check-in-service.js';
+import { CheckOutService } from '../attendance/application/check-out-service.js';
+import {
+  AttendanceRecordConflictError,
+  AttendanceRecordNotFoundError,
+  AttendanceRecordStateError,
+  AttendanceValidationError
+} from '../attendance/domain/attendance-errors.js';
+import { InMemoryAttendanceRecordRepository } from '../attendance/infrastructure/in-memory-attendance-record-repository.js';
 import { CreateDepartmentService } from '../departments/application/create-department-service.js';
 import { ListDepartmentsService } from '../departments/application/list-departments-service.js';
 import {
@@ -28,6 +37,9 @@ import {
   LeaveRequestValidationError
 } from '../leave-requests/domain/leave-request-errors.js';
 import { InMemoryLeaveRequestRepository } from '../leave-requests/infrastructure/in-memory-leave-request-repository.js';
+import { CreateWorkScheduleService } from '../work-schedules/application/create-work-schedule-service.js';
+import { WorkScheduleValidationError } from '../work-schedules/domain/work-schedule-errors.js';
+import { InMemoryWorkScheduleRepository } from '../work-schedules/infrastructure/in-memory-work-schedule-repository.js';
 
 const HEALTH_RESPONSE = JSON.stringify({ status: 'ok' });
 
@@ -54,12 +66,17 @@ async function readJsonBody(request) {
 
 function createDependencies() {
   const departmentRepository = new InMemoryDepartmentRepository();
+  const attendanceRecordRepository = new InMemoryAttendanceRecordRepository();
   const employeeRepository = new InMemoryEmployeeRepository();
   const leaveRequestRepository = new InMemoryLeaveRequestRepository();
+  const workScheduleRepository = new InMemoryWorkScheduleRepository();
 
   return {
     createDepartmentService: new CreateDepartmentService(departmentRepository),
     createEmployeeService: new CreateEmployeeService(employeeRepository, departmentRepository),
+    createWorkScheduleService: new CreateWorkScheduleService(workScheduleRepository, employeeRepository),
+    checkInService: new CheckInService(attendanceRecordRepository, employeeRepository),
+    checkOutService: new CheckOutService(attendanceRecordRepository),
     decideLeaveRequestService: new DecideLeaveRequestService(leaveRequestRepository),
     deleteEmployeeService: new DeleteEmployeeService(employeeRepository),
     getEmployeeService: new GetEmployeeService(employeeRepository),
@@ -117,6 +134,82 @@ export function createAppHandler(dependencies = createDependencies()) {
 
         if (error instanceof EmployeeNotFoundError) {
           sendJson(response, 404, { error: error.message });
+          return;
+        }
+
+        throw error;
+      }
+
+      return;
+    }
+
+    if (request.method === 'POST' && request.url === '/api/v1/work-schedules') {
+      try {
+        const workSchedule = await dependencies.createWorkScheduleService.execute(await readJsonBody(request));
+        sendJson(response, 201, workSchedule);
+      } catch (error) {
+        if (error instanceof WorkScheduleValidationError || error instanceof EmployeeValidationError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        if (error instanceof EmployeeNotFoundError) {
+          sendJson(response, 404, { error: error.message });
+          return;
+        }
+
+        throw error;
+      }
+
+      return;
+    }
+
+    if (request.method === 'POST' && request.url === '/api/v1/attendance-records/check-in') {
+      try {
+        const attendanceRecord = await dependencies.checkInService.execute(await readJsonBody(request));
+        sendJson(response, 201, attendanceRecord);
+      } catch (error) {
+        if (error instanceof AttendanceValidationError || error instanceof EmployeeValidationError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        if (error instanceof EmployeeNotFoundError) {
+          sendJson(response, 404, { error: error.message });
+          return;
+        }
+
+        if (error instanceof AttendanceRecordConflictError) {
+          sendJson(response, 409, { error: error.message });
+          return;
+        }
+
+        throw error;
+      }
+
+      return;
+    }
+
+    const attendanceCheckOut = request.url?.match(/^\/api\/v1\/attendance-records\/([^/]+)\/check-out$/);
+
+    if (request.method === 'POST' && attendanceCheckOut) {
+      try {
+        const { checkOutTime } = await readJsonBody(request);
+        const attendanceRecord = await dependencies.checkOutService.execute(attendanceCheckOut[1], checkOutTime);
+        sendJson(response, 200, attendanceRecord);
+      } catch (error) {
+        if (error instanceof AttendanceValidationError || error instanceof EmployeeValidationError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        if (error instanceof AttendanceRecordNotFoundError) {
+          sendJson(response, 404, { error: error.message });
+          return;
+        }
+
+        if (error instanceof AttendanceRecordStateError) {
+          sendJson(response, 409, { error: error.message });
           return;
         }
 
