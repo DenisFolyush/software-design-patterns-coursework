@@ -19,6 +19,9 @@ import {
   EmployeeValidationError
 } from '../employees/domain/employee-errors.js';
 import { InMemoryEmployeeRepository } from '../employees/infrastructure/in-memory-employee-repository.js';
+import { SubmitLeaveRequestService } from '../leave-requests/application/submit-leave-request-service.js';
+import { LeaveRequestValidationError } from '../leave-requests/domain/leave-request-errors.js';
+import { InMemoryLeaveRequestRepository } from '../leave-requests/infrastructure/in-memory-leave-request-repository.js';
 
 const HEALTH_RESPONSE = JSON.stringify({ status: 'ok' });
 
@@ -46,6 +49,7 @@ async function readJsonBody(request) {
 function createDependencies() {
   const departmentRepository = new InMemoryDepartmentRepository();
   const employeeRepository = new InMemoryEmployeeRepository();
+  const leaveRequestRepository = new InMemoryLeaveRequestRepository();
 
   return {
     createDepartmentService: new CreateDepartmentService(departmentRepository),
@@ -54,6 +58,7 @@ function createDependencies() {
     getEmployeeService: new GetEmployeeService(employeeRepository),
     listDepartmentsService: new ListDepartmentsService(departmentRepository),
     listEmployeesService: new ListEmployeesService(employeeRepository),
+    submitLeaveRequestService: new SubmitLeaveRequestService(leaveRequestRepository, employeeRepository),
     updateEmployeeService: new UpdateEmployeeService(employeeRepository, departmentRepository)
   };
 }
@@ -89,6 +94,27 @@ export function createAppHandler(dependencies = createDependencies()) {
 
     if (request.method === 'GET' && request.url === '/api/v1/departments') {
       sendJson(response, 200, await dependencies.listDepartmentsService.execute());
+      return;
+    }
+
+    if (request.method === 'POST' && request.url === '/api/v1/leave-requests') {
+      try {
+        const leaveRequest = await dependencies.submitLeaveRequestService.execute(await readJsonBody(request));
+        sendJson(response, 201, leaveRequest);
+      } catch (error) {
+        if (error instanceof LeaveRequestValidationError || error instanceof EmployeeValidationError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        if (error instanceof EmployeeNotFoundError) {
+          sendJson(response, 404, { error: error.message });
+          return;
+        }
+
+        throw error;
+      }
+
       return;
     }
 
