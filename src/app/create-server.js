@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { CreateDepartmentService } from '../departments/application/create-department-service.js';
 import { ListDepartmentsService } from '../departments/application/list-departments-service.js';
 import {
+  DepartmentNotFoundError,
   DepartmentValidationError,
   DuplicateDepartmentNameError
 } from '../departments/domain/department-errors.js';
@@ -48,12 +49,12 @@ function createDependencies() {
 
   return {
     createDepartmentService: new CreateDepartmentService(departmentRepository),
-    createEmployeeService: new CreateEmployeeService(employeeRepository),
+    createEmployeeService: new CreateEmployeeService(employeeRepository, departmentRepository),
     deleteEmployeeService: new DeleteEmployeeService(employeeRepository),
     getEmployeeService: new GetEmployeeService(employeeRepository),
     listDepartmentsService: new ListDepartmentsService(departmentRepository),
     listEmployeesService: new ListEmployeesService(employeeRepository),
-    updateEmployeeService: new UpdateEmployeeService(employeeRepository)
+    updateEmployeeService: new UpdateEmployeeService(employeeRepository, departmentRepository)
   };
 }
 
@@ -101,6 +102,11 @@ export function createAppHandler(dependencies = createDependencies()) {
           return;
         }
 
+        if (error instanceof DepartmentNotFoundError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
         if (error instanceof DuplicateEmployeeEmailError) {
           sendJson(response, 409, { error: error.message });
           return;
@@ -143,6 +149,11 @@ export function createAppHandler(dependencies = createDependencies()) {
         sendJson(response, 200, employee);
       } catch (error) {
         if (error instanceof EmployeeValidationError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        if (error instanceof DepartmentNotFoundError) {
           sendJson(response, 400, { error: error.message });
           return;
         }

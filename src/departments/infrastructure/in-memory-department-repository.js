@@ -8,6 +8,10 @@ export class InMemoryDepartmentRepository {
     return this.departmentsByName.get(name?.toLowerCase()) ?? null;
   }
 
+  async findById(id) {
+    return this.departmentsById.get(id) ?? null;
+  }
+
   async findAll() {
     return [...this.departmentsById.values()];
   }

@@ -11,7 +11,7 @@ function requiredText(value, fieldName) {
   return value.trim();
 }
 
-export function createEmployee({ id, fullName, position, email, phone, department }) {
+export function createEmployee({ id, fullName, position, email, phone, departmentId }) {
   const normalizedEmail = requiredText(email, 'email').toLowerCase();
 
   if (!EMAIL_PATTERN.test(normalizedEmail)) {
@@ -24,6 +24,6 @@ export function createEmployee({ id, fullName, position, email, phone, departmen
     position: requiredText(position, 'position'),
     email: normalizedEmail,
     phone: requiredText(phone, 'phone'),
-    department: requiredText(department, 'department')
+    departmentId: requiredText(departmentId, 'departmentId')
   });
 }
