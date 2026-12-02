@@ -20,6 +20,7 @@ import {
 } from '../employees/domain/employee-errors.js';
 import { InMemoryEmployeeRepository } from '../employees/infrastructure/in-memory-employee-repository.js';
 import { SubmitLeaveRequestService } from '../leave-requests/application/submit-leave-request-service.js';
+import { ListLeaveRequestsService } from '../leave-requests/application/list-leave-requests-service.js';
 import { LeaveRequestValidationError } from '../leave-requests/domain/leave-request-errors.js';
 import { InMemoryLeaveRequestRepository } from '../leave-requests/infrastructure/in-memory-leave-request-repository.js';
 
@@ -58,6 +59,7 @@ function createDependencies() {
     getEmployeeService: new GetEmployeeService(employeeRepository),
     listDepartmentsService: new ListDepartmentsService(departmentRepository),
     listEmployeesService: new ListEmployeesService(employeeRepository),
+    listLeaveRequestsService: new ListLeaveRequestsService(leaveRequestRepository),
     submitLeaveRequestService: new SubmitLeaveRequestService(leaveRequestRepository, employeeRepository),
     updateEmployeeService: new UpdateEmployeeService(employeeRepository, departmentRepository)
   };
@@ -115,6 +117,13 @@ export function createAppHandler(dependencies = createDependencies()) {
         throw error;
       }
 
+      return;
+    }
+
+    const requestUrl = new URL(request.url, 'http://localhost');
+
+    if (request.method === 'GET' && requestUrl.pathname === '/api/v1/leave-requests') {
+      sendJson(response, 200, await dependencies.listLeaveRequestsService.execute(requestUrl.searchParams.get('employeeId')));
       return;
     }
 

@@ -12,6 +12,10 @@ function createJsonRequest(url, body) {
   };
 }
 
+function createGetRequest(url) {
+  return { method: 'GET', url };
+}
+
 async function invokeHandler(handler, request) {
   const response = {
     headers: {},
@@ -30,10 +34,13 @@ async function invokeHandler(handler, request) {
   return response;
 }
 
-async function createEmployee(handler) {
+async function createEmployee(
+  handler,
+  { email = 'olena.kovalenko@example.com', departmentName = 'Engineering' } = {}
+) {
   const departmentResponse = await invokeHandler(
     handler,
-    createJsonRequest('/api/v1/departments', { name: 'Engineering' })
+    createJsonRequest('/api/v1/departments', { name: departmentName })
   );
   const department = JSON.parse(departmentResponse.body);
   const employeeResponse = await invokeHandler(
@@ -41,7 +48,7 @@ async function createEmployee(handler) {
     createJsonRequest('/api/v1/employees', {
       fullName: 'Olena Kovalenko',
       position: 'Software Engineer',
-      email: 'olena.kovalenko@example.com',
+      email,
       phone: '+380501234567',
       departmentId: department.id
     })
@@ -58,6 +65,15 @@ function leaveRequestInput(employeeId, overrides = {}) {
     endDate: '2026-12-18',
     ...overrides
   };
+}
+
+async function submitLeaveRequest(handler, employeeId, overrides = {}) {
+  const response = await invokeHandler(
+    handler,
+    createJsonRequest('/api/v1/leave-requests', leaveRequestInput(employeeId, overrides))
+  );
+
+  return JSON.parse(response.body);
 }
 
 test('POST /api/v1/leave-requests submits a pending leave request', async () => {
@@ -119,4 +135,26 @@ test('POST /api/v1/leave-requests validates leave type and date range', async ()
   assert.deepEqual(JSON.parse(invalidDateResponse.body), {
     error: 'startDate must be an ISO date'
   });
+});
+
+test('GET /api/v1/leave-requests lists requests and filters them by employee', async () => {
+  const handler = createAppHandler();
+  const firstEmployee = await createEmployee(handler);
+  const secondEmployee = await createEmployee(handler, {
+    email: 'ihor.shevchenko@example.com',
+    departmentName: 'Human Resources'
+  });
+  const firstRequest = await submitLeaveRequest(handler, firstEmployee.id);
+  await submitLeaveRequest(handler, secondEmployee.id, { leaveType: 'business-trip' });
+
+  const listResponse = await invokeHandler(handler, createGetRequest('/api/v1/leave-requests'));
+  const filteredResponse = await invokeHandler(
+    handler,
+    createGetRequest(`/api/v1/leave-requests?employeeId=${firstEmployee.id}`)
+  );
+
+  assert.equal(listResponse.statusCode, 200);
+  assert.equal(JSON.parse(listResponse.body).length, 2);
+  assert.equal(filteredResponse.statusCode, 200);
+  assert.deepEqual(JSON.parse(filteredResponse.body), [firstRequest]);
 });
