@@ -21,6 +21,7 @@ POST /api/v1/leave-requests/:id/approve -> 200 approved leave request
 POST /api/v1/leave-requests/:id/reject -> 200 rejected leave request
 POST /api/v1/work-schedules -> 201 work schedule
 POST /api/v1/attendance-records/check-in -> 201 attendance record
+POST /api/v1/attendance-records/:id/check-out -> 200 completed attendance record
 
 Leave requests can be filtered with `employeeId` and `status` query parameters.
 

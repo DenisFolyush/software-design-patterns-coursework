@@ -59,6 +59,15 @@ function checkInInput(employeeId, overrides = {}) {
   };
 }
 
+async function checkIn(handler, employeeId, overrides = {}) {
+  const response = await invokeHandler(
+    handler,
+    createJsonRequest('/api/v1/attendance-records/check-in', checkInInput(employeeId, overrides))
+  );
+
+  return JSON.parse(response.body);
+}
+
 test('POST /api/v1/attendance-records/check-in records employee attendance', async () => {
   const handler = createAppHandler();
   const employee = await createEmployee(handler);
@@ -104,4 +113,52 @@ test('POST /api/v1/attendance-records/check-in validates time and employee', asy
   assert.deepEqual(JSON.parse(invalidTimeResponse.body), { error: 'checkInTime must be in HH:MM format' });
   assert.equal(missingEmployeeResponse.statusCode, 404);
   assert.deepEqual(JSON.parse(missingEmployeeResponse.body), { error: 'employee not found' });
+});
+
+test('POST /api/v1/attendance-records/:id/check-out records the end of a work day', async () => {
+  const handler = createAppHandler();
+  const employee = await createEmployee(handler);
+  const attendanceRecord = await checkIn(handler, employee.id);
+  const response = await invokeHandler(
+    handler,
+    createJsonRequest(`/api/v1/attendance-records/${attendanceRecord.id}/check-out`, { checkOutTime: '18:00' })
+  );
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(JSON.parse(response.body), { ...attendanceRecord, checkOutTime: '18:00' });
+});
+
+test('POST /api/v1/attendance-records/:id/check-out validates the transition and time', async () => {
+  const handler = createAppHandler();
+  const employee = await createEmployee(handler);
+  const attendanceRecord = await checkIn(handler, employee.id);
+  const invalidTimeResponse = await invokeHandler(
+    handler,
+    createJsonRequest(`/api/v1/attendance-records/${attendanceRecord.id}/check-out`, { checkOutTime: '08:00' })
+  );
+  await invokeHandler(
+    handler,
+    createJsonRequest(`/api/v1/attendance-records/${attendanceRecord.id}/check-out`, { checkOutTime: '18:00' })
+  );
+  const repeatedCheckOutResponse = await invokeHandler(
+    handler,
+    createJsonRequest(`/api/v1/attendance-records/${attendanceRecord.id}/check-out`, { checkOutTime: '18:00' })
+  );
+
+  assert.equal(invalidTimeResponse.statusCode, 400);
+  assert.deepEqual(JSON.parse(invalidTimeResponse.body), { error: 'checkOutTime must be after checkInTime' });
+  assert.equal(repeatedCheckOutResponse.statusCode, 409);
+  assert.deepEqual(JSON.parse(repeatedCheckOutResponse.body), {
+    error: 'attendance record has already been checked out'
+  });
+});
+
+test('POST /api/v1/attendance-records/:id/check-out returns 404 for an unknown record', async () => {
+  const response = await invokeHandler(
+    createAppHandler(),
+    createJsonRequest('/api/v1/attendance-records/missing-record/check-out', { checkOutTime: '18:00' })
+  );
+
+  assert.equal(response.statusCode, 404);
+  assert.deepEqual(JSON.parse(response.body), { error: 'attendance record not found' });
 });

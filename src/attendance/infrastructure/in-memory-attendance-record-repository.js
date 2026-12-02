@@ -8,6 +8,10 @@ export class InMemoryAttendanceRecordRepository {
     return this.recordsByEmployeeAndDate.get(`${employeeId}:${workDate}`) ?? null;
   }
 
+  async findById(id) {
+    return this.recordsById.get(id) ?? null;
+  }
+
   async save(attendanceRecord) {
     this.recordsById.set(attendanceRecord.id, attendanceRecord);
     this.recordsByEmployeeAndDate.set(

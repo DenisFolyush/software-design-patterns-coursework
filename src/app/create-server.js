@@ -1,7 +1,10 @@
 import { createServer } from 'node:http';
 import { CheckInService } from '../attendance/application/check-in-service.js';
+import { CheckOutService } from '../attendance/application/check-out-service.js';
 import {
   AttendanceRecordConflictError,
+  AttendanceRecordNotFoundError,
+  AttendanceRecordStateError,
   AttendanceValidationError
 } from '../attendance/domain/attendance-errors.js';
 import { InMemoryAttendanceRecordRepository } from '../attendance/infrastructure/in-memory-attendance-record-repository.js';
@@ -73,6 +76,7 @@ function createDependencies() {
     createEmployeeService: new CreateEmployeeService(employeeRepository, departmentRepository),
     createWorkScheduleService: new CreateWorkScheduleService(workScheduleRepository, employeeRepository),
     checkInService: new CheckInService(attendanceRecordRepository, employeeRepository),
+    checkOutService: new CheckOutService(attendanceRecordRepository),
     decideLeaveRequestService: new DecideLeaveRequestService(leaveRequestRepository),
     deleteEmployeeService: new DeleteEmployeeService(employeeRepository),
     getEmployeeService: new GetEmployeeService(employeeRepository),
@@ -176,6 +180,35 @@ export function createAppHandler(dependencies = createDependencies()) {
         }
 
         if (error instanceof AttendanceRecordConflictError) {
+          sendJson(response, 409, { error: error.message });
+          return;
+        }
+
+        throw error;
+      }
+
+      return;
+    }
+
+    const attendanceCheckOut = request.url?.match(/^\/api\/v1\/attendance-records\/([^/]+)\/check-out$/);
+
+    if (request.method === 'POST' && attendanceCheckOut) {
+      try {
+        const { checkOutTime } = await readJsonBody(request);
+        const attendanceRecord = await dependencies.checkOutService.execute(attendanceCheckOut[1], checkOutTime);
+        sendJson(response, 200, attendanceRecord);
+      } catch (error) {
+        if (error instanceof AttendanceValidationError || error instanceof EmployeeValidationError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        if (error instanceof AttendanceRecordNotFoundError) {
+          sendJson(response, 404, { error: error.message });
+          return;
+        }
+
+        if (error instanceof AttendanceRecordStateError) {
           sendJson(response, 409, { error: error.message });
           return;
         }

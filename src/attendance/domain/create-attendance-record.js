@@ -23,11 +23,11 @@ function validDate(value) {
   return date;
 }
 
-function validTime(value) {
-  const time = requiredText(value, 'checkInTime');
+export function validAttendanceTime(value, fieldName) {
+  const time = requiredText(value, fieldName);
 
   if (!TIME_PATTERN.test(time)) {
-    throw new AttendanceValidationError('checkInTime must be in HH:MM format');
+    throw new AttendanceValidationError(`${fieldName} must be in HH:MM format`);
   }
 
   return time;
@@ -38,6 +38,6 @@ export function createAttendanceRecord({ id, employeeId, workDate, checkInTime }
     id,
     employeeId: requiredText(employeeId, 'employeeId'),
     workDate: validDate(workDate),
-    checkInTime: validTime(checkInTime)
+    checkInTime: validAttendanceTime(checkInTime, 'checkInTime')
   });
 }
