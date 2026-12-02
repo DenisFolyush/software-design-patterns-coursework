@@ -1,4 +1,10 @@
 import { createServer } from 'node:http';
+import { CheckInService } from '../attendance/application/check-in-service.js';
+import {
+  AttendanceRecordConflictError,
+  AttendanceValidationError
+} from '../attendance/domain/attendance-errors.js';
+import { InMemoryAttendanceRecordRepository } from '../attendance/infrastructure/in-memory-attendance-record-repository.js';
 import { CreateDepartmentService } from '../departments/application/create-department-service.js';
 import { ListDepartmentsService } from '../departments/application/list-departments-service.js';
 import {
@@ -57,6 +63,7 @@ async function readJsonBody(request) {
 
 function createDependencies() {
   const departmentRepository = new InMemoryDepartmentRepository();
+  const attendanceRecordRepository = new InMemoryAttendanceRecordRepository();
   const employeeRepository = new InMemoryEmployeeRepository();
   const leaveRequestRepository = new InMemoryLeaveRequestRepository();
   const workScheduleRepository = new InMemoryWorkScheduleRepository();
@@ -65,6 +72,7 @@ function createDependencies() {
     createDepartmentService: new CreateDepartmentService(departmentRepository),
     createEmployeeService: new CreateEmployeeService(employeeRepository, departmentRepository),
     createWorkScheduleService: new CreateWorkScheduleService(workScheduleRepository, employeeRepository),
+    checkInService: new CheckInService(attendanceRecordRepository, employeeRepository),
     decideLeaveRequestService: new DecideLeaveRequestService(leaveRequestRepository),
     deleteEmployeeService: new DeleteEmployeeService(employeeRepository),
     getEmployeeService: new GetEmployeeService(employeeRepository),
@@ -143,6 +151,32 @@ export function createAppHandler(dependencies = createDependencies()) {
 
         if (error instanceof EmployeeNotFoundError) {
           sendJson(response, 404, { error: error.message });
+          return;
+        }
+
+        throw error;
+      }
+
+      return;
+    }
+
+    if (request.method === 'POST' && request.url === '/api/v1/attendance-records/check-in') {
+      try {
+        const attendanceRecord = await dependencies.checkInService.execute(await readJsonBody(request));
+        sendJson(response, 201, attendanceRecord);
+      } catch (error) {
+        if (error instanceof AttendanceValidationError || error instanceof EmployeeValidationError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        if (error instanceof EmployeeNotFoundError) {
+          sendJson(response, 404, { error: error.message });
+          return;
+        }
+
+        if (error instanceof AttendanceRecordConflictError) {
+          sendJson(response, 409, { error: error.message });
           return;
         }
 
