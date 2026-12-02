@@ -7,6 +7,10 @@ export class InMemoryLeaveRequestRepository {
     this.leaveRequestsById.set(leaveRequest.id, leaveRequest);
   }
 
+  async findById(id) {
+    return this.leaveRequestsById.get(id) ?? null;
+  }
+
   async findAll(employeeId) {
     const leaveRequests = [...this.leaveRequestsById.values()];
 

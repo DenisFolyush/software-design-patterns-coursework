@@ -17,6 +17,8 @@ POST /api/v1/departments -> 201 department record
 GET /api/v1/departments -> 200 department records
 POST /api/v1/leave-requests -> 201 pending leave request
 GET /api/v1/leave-requests -> 200 leave requests
+POST /api/v1/leave-requests/:id/approve -> 200 approved leave request
+POST /api/v1/leave-requests/:id/reject -> 200 rejected leave request
 
 Employee create and update requests require a valid `departmentId` returned by the department API.
 ```

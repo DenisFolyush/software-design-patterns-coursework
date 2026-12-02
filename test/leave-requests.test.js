@@ -16,6 +16,10 @@ function createGetRequest(url) {
   return { method: 'GET', url };
 }
 
+function createPostRequest(url) {
+  return { method: 'POST', url };
+}
+
 async function invokeHandler(handler, request) {
   const response = {
     headers: {},
@@ -157,4 +161,56 @@ test('GET /api/v1/leave-requests lists requests and filters them by employee', a
   assert.equal(JSON.parse(listResponse.body).length, 2);
   assert.equal(filteredResponse.statusCode, 200);
   assert.deepEqual(JSON.parse(filteredResponse.body), [firstRequest]);
+});
+
+test('POST /api/v1/leave-requests/:id/approve approves a pending leave request', async () => {
+  const handler = createAppHandler();
+  const employee = await createEmployee(handler);
+  const leaveRequest = await submitLeaveRequest(handler, employee.id);
+
+  const response = await invokeHandler(
+    handler,
+    createPostRequest(`/api/v1/leave-requests/${leaveRequest.id}/approve`)
+  );
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(JSON.parse(response.body), { ...leaveRequest, status: 'approved' });
+});
+
+test('POST /api/v1/leave-requests/:id/reject rejects a pending leave request', async () => {
+  const handler = createAppHandler();
+  const employee = await createEmployee(handler);
+  const leaveRequest = await submitLeaveRequest(handler, employee.id);
+
+  const response = await invokeHandler(
+    handler,
+    createPostRequest(`/api/v1/leave-requests/${leaveRequest.id}/reject`)
+  );
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(JSON.parse(response.body), { ...leaveRequest, status: 'rejected' });
+});
+
+test('POST /api/v1/leave-requests/:id/approve rejects a second decision', async () => {
+  const handler = createAppHandler();
+  const employee = await createEmployee(handler);
+  const leaveRequest = await submitLeaveRequest(handler, employee.id);
+  await invokeHandler(handler, createPostRequest(`/api/v1/leave-requests/${leaveRequest.id}/approve`));
+  const response = await invokeHandler(
+    handler,
+    createPostRequest(`/api/v1/leave-requests/${leaveRequest.id}/approve`)
+  );
+
+  assert.equal(response.statusCode, 409);
+  assert.deepEqual(JSON.parse(response.body), { error: 'leave request has already been decided' });
+});
+
+test('POST /api/v1/leave-requests/:id/approve returns 404 for an unknown request', async () => {
+  const response = await invokeHandler(
+    createAppHandler(),
+    createPostRequest('/api/v1/leave-requests/missing-request/approve')
+  );
+
+  assert.equal(response.statusCode, 404);
+  assert.deepEqual(JSON.parse(response.body), { error: 'leave request not found' });
 });
