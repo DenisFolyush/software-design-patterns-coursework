@@ -25,6 +25,13 @@ POST /api/v1/attendance-records/:id/check-out -> 200 completed attendance record
 POST /api/v1/vacancies -> 201 open vacancy
 GET /api/v1/vacancies -> 200 vacancies
 POST /api/v1/applications -> 201 candidate application
+POST /api/v1/contracts -> 201 personnel contract
+GET /api/v1/contracts -> 200 personnel contracts
+GET /api/v1/contracts/:id -> 200 personnel contract
+POST /api/v1/contracts/:id/terminate -> 200 terminated personnel contract
+POST /api/v1/personnel-orders -> 201 personnel order
+GET /api/v1/personnel-orders -> 200 personnel orders
+GET /api/v1/employees/:id/documents -> 200 employee contracts and orders
 
 Leave requests can be filtered with `employeeId` and `status` query parameters.
 

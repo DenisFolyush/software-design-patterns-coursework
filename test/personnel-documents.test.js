@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { ContractError, ContractService } from '../src/contracts/contract-service.js';
+import { PersonnelOrderError, PersonnelOrdersService } from '../src/personnel/orders-service.js';
+
+const employeeRepository = { async findById(id) { return id === 'employee-1' ? { id } : null; } };
+
+test('contracts have an active lifecycle and can be terminated', async () => {
+  const service = new ContractService(employeeRepository);
+  const contract = await service.create({ employeeId: 'employee-1', startDate: '2026-01-01', endDate: '2026-12-31', salary: 50000 });
+  const terminated = await service.terminate(contract.id, '2026-06-30');
+  assert.equal(contract.status, 'active');
+  assert.equal(terminated.status, 'terminated');
+  await assert.rejects(() => service.terminate(contract.id, '2026-07-01'), ContractError);
+  await assert.rejects(() => service.create({ employeeId: 'missing', startDate: '2026-01-01', endDate: '2026-12-31', salary: 50000 }), ContractError);
+});
+
+test('personnel orders support hire transfer and dismissal', async () => {
+  const service = new PersonnelOrdersService(employeeRepository);
+  for (const type of ['hire', 'transfer', 'dismissal']) {
+    const order = await service.create({ employeeId: 'employee-1', type, effectiveDate: '2026-01-01' });
+    assert.equal(order.type, type);
+    assert.equal(order.status, 'issued');
+  }
+  assert.equal((await service.list('employee-1')).length, 3);
+  await assert.rejects(() => service.create({ employeeId: 'employee-1', type: 'promotion', effectiveDate: '2026-01-01' }), PersonnelOrderError);
+});
