@@ -26,4 +26,8 @@ export class ContractService {
     this.contracts.set(contract.id, contract);
     return contract;
   }
+
+  async list(employeeId) {
+    return [...this.contracts.values()].filter((contract) => !employeeId || contract.employeeId === employeeId);
+  }
 }

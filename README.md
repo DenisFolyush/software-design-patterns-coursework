@@ -26,6 +26,7 @@ POST /api/v1/vacancies -> 201 open vacancy
 GET /api/v1/vacancies -> 200 vacancies
 POST /api/v1/applications -> 201 candidate application
 POST /api/v1/contracts -> 201 personnel contract
+GET /api/v1/contracts -> 200 personnel contracts
 
 Leave requests can be filtered with `employeeId` and `status` query parameters.
 

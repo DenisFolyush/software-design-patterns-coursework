@@ -213,6 +213,12 @@ export function createAppHandler(dependencies = createDependencies()) {
       return;
     }
 
+    if (request.method === 'GET' && request.url?.startsWith('/api/v1/contracts')) {
+      const employeeId = new URL(request.url, 'http://localhost').searchParams.get('employeeId');
+      sendJson(response, 200, await dependencies.contractService.list(employeeId));
+      return;
+    }
+
     if (request.method === 'POST' && request.url === '/api/v1/applications') {
       try {
         const application = await dependencies.submitApplicationService.execute(await readJsonBody(request));
