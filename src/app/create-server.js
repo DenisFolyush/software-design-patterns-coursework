@@ -1,4 +1,7 @@
 import { createServer } from 'node:http';
+import { SubmitApplicationService } from '../applications/application/submit-application-service.js';
+import { ApplicationValidationError } from '../applications/domain/application-errors.js';
+import { InMemoryApplicationRepository } from '../applications/infrastructure/in-memory-application-repository.js';
 import { CheckInService } from '../attendance/application/check-in-service.js';
 import { CheckOutService } from '../attendance/application/check-out-service.js';
 import {
@@ -40,6 +43,10 @@ import { InMemoryLeaveRequestRepository } from '../leave-requests/infrastructure
 import { CreateWorkScheduleService } from '../work-schedules/application/create-work-schedule-service.js';
 import { WorkScheduleValidationError } from '../work-schedules/domain/work-schedule-errors.js';
 import { InMemoryWorkScheduleRepository } from '../work-schedules/infrastructure/in-memory-work-schedule-repository.js';
+import { CreateVacancyService } from '../vacancies/application/create-vacancy-service.js';
+import { ListVacanciesService } from '../vacancies/application/list-vacancies-service.js';
+import { VacancyNotFoundError, VacancyValidationError } from '../vacancies/domain/vacancy-errors.js';
+import { InMemoryVacancyRepository } from '../vacancies/infrastructure/in-memory-vacancy-repository.js';
 
 const HEALTH_RESPONSE = JSON.stringify({ status: 'ok' });
 
@@ -66,23 +73,28 @@ async function readJsonBody(request) {
 
 function createDependencies() {
   const departmentRepository = new InMemoryDepartmentRepository();
+  const applicationRepository = new InMemoryApplicationRepository();
   const attendanceRecordRepository = new InMemoryAttendanceRecordRepository();
   const employeeRepository = new InMemoryEmployeeRepository();
   const leaveRequestRepository = new InMemoryLeaveRequestRepository();
   const workScheduleRepository = new InMemoryWorkScheduleRepository();
+  const vacancyRepository = new InMemoryVacancyRepository();
 
   return {
     createDepartmentService: new CreateDepartmentService(departmentRepository),
     createEmployeeService: new CreateEmployeeService(employeeRepository, departmentRepository),
     createWorkScheduleService: new CreateWorkScheduleService(workScheduleRepository, employeeRepository),
     checkInService: new CheckInService(attendanceRecordRepository, employeeRepository),
+    submitApplicationService: new SubmitApplicationService(applicationRepository, vacancyRepository),
     checkOutService: new CheckOutService(attendanceRecordRepository),
+    createVacancyService: new CreateVacancyService(vacancyRepository, departmentRepository),
     decideLeaveRequestService: new DecideLeaveRequestService(leaveRequestRepository),
     deleteEmployeeService: new DeleteEmployeeService(employeeRepository),
     getEmployeeService: new GetEmployeeService(employeeRepository),
     listDepartmentsService: new ListDepartmentsService(departmentRepository),
     listEmployeesService: new ListEmployeesService(employeeRepository),
     listLeaveRequestsService: new ListLeaveRequestsService(leaveRequestRepository),
+    listVacanciesService: new ListVacanciesService(vacancyRepository),
     submitLeaveRequestService: new SubmitLeaveRequestService(leaveRequestRepository, employeeRepository),
     updateEmployeeService: new UpdateEmployeeService(employeeRepository, departmentRepository)
   };
@@ -161,6 +173,53 @@ export function createAppHandler(dependencies = createDependencies()) {
         throw error;
       }
 
+      return;
+    }
+
+    if (request.method === 'POST' && request.url === '/api/v1/vacancies') {
+      try {
+        const vacancy = await dependencies.createVacancyService.execute(await readJsonBody(request));
+        sendJson(response, 201, vacancy);
+      } catch (error) {
+        if (error instanceof VacancyValidationError || error instanceof EmployeeValidationError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        if (error instanceof DepartmentNotFoundError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        throw error;
+      }
+
+      return;
+    }
+
+    if (request.method === 'POST' && request.url === '/api/v1/applications') {
+      try {
+        const application = await dependencies.submitApplicationService.execute(await readJsonBody(request));
+        sendJson(response, 201, application);
+      } catch (error) {
+        if (error instanceof ApplicationValidationError || error instanceof EmployeeValidationError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+
+        if (error instanceof VacancyNotFoundError) {
+          sendJson(response, 404, { error: error.message });
+          return;
+        }
+
+        throw error;
+      }
+
+      return;
+    }
+
+    if (request.method === 'GET' && request.url === '/api/v1/vacancies') {
+      sendJson(response, 200, await dependencies.listVacanciesService.execute());
       return;
     }
 
