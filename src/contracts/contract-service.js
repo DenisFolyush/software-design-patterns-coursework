@@ -1,0 +1,29 @@
+import { randomUUID } from 'node:crypto';
+
+export class ContractError extends Error {}
+
+function required(value, name) {
+  if (typeof value !== 'string' || value.trim() === '') throw new ContractError(`${name} is required`);
+  return value.trim();
+}
+
+export class ContractService {
+  constructor(employeeRepository) {
+    this.employeeRepository = employeeRepository;
+    this.contracts = new Map();
+  }
+
+  async create(input) {
+    const employeeId = required(input?.employeeId, 'employeeId');
+    const employee = await this.employeeRepository.findById(employeeId);
+    if (!employee) throw new ContractError('employee not found');
+    const startDate = required(input?.startDate, 'startDate');
+    const endDate = required(input?.endDate, 'endDate');
+    const salary = Number(input?.salary);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < startDate) throw new ContractError('contract dates are invalid');
+    if (!Number.isFinite(salary) || salary <= 0) throw new ContractError('salary must be positive');
+    const contract = Object.freeze({ id: randomUUID(), employeeId, startDate, endDate, salary });
+    this.contracts.set(contract.id, contract);
+    return contract;
+  }
+}

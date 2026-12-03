@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { ContractError, ContractService } from '../contracts/contract-service.js';
 import { SubmitApplicationService } from '../applications/application/submit-application-service.js';
 import { ApplicationValidationError } from '../applications/domain/application-errors.js';
 import { InMemoryApplicationRepository } from '../applications/infrastructure/in-memory-application-repository.js';
@@ -79,6 +80,7 @@ function createDependencies() {
   const leaveRequestRepository = new InMemoryLeaveRequestRepository();
   const workScheduleRepository = new InMemoryWorkScheduleRepository();
   const vacancyRepository = new InMemoryVacancyRepository();
+  const contractService = new ContractService(employeeRepository);
 
   return {
     createDepartmentService: new CreateDepartmentService(departmentRepository),
@@ -87,6 +89,7 @@ function createDependencies() {
     checkInService: new CheckInService(attendanceRecordRepository, employeeRepository),
     submitApplicationService: new SubmitApplicationService(applicationRepository, vacancyRepository),
     checkOutService: new CheckOutService(attendanceRecordRepository),
+    contractService,
     createVacancyService: new CreateVacancyService(vacancyRepository, departmentRepository),
     decideLeaveRequestService: new DecideLeaveRequestService(leaveRequestRepository),
     deleteEmployeeService: new DeleteEmployeeService(employeeRepository),
@@ -194,6 +197,19 @@ export function createAppHandler(dependencies = createDependencies()) {
         throw error;
       }
 
+      return;
+    }
+
+    if (request.method === 'POST' && request.url === '/api/v1/contracts') {
+      try {
+        sendJson(response, 201, await dependencies.contractService.create(await readJsonBody(request)));
+      } catch (error) {
+        if (error instanceof ContractError || error instanceof EmployeeValidationError) {
+          sendJson(response, error.message === 'employee not found' ? 404 : 400, { error: error.message });
+          return;
+        }
+        throw error;
+      }
       return;
     }
 
