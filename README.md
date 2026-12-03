@@ -1,5 +1,7 @@
 # HR Management System
 
+Employee cabinet and salary queries are documented in [Employee cabinet API](docs/employee-cabinet-api.md).
+
 Report parameters, CSV exports, calculation rules and limitations are documented in [Reports API](docs/reports-api.md).
 
 Human Resource Management System (HRMS) — a course project demonstrating REST API development, object-oriented design, and GoF design patterns.
