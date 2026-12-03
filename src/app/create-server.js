@@ -1,6 +1,8 @@
 import { createServer } from 'node:http';
 import { ContractError, ContractService } from '../contracts/contract-service.js';
 import { PersonnelOrderError, PersonnelOrdersService } from '../personnel/orders-service.js';
+import { HrReportsService } from '../reports/hr-reports-service.js';
+import { handleReport } from '../reports/report-http-handler.js';
 import { SubmitApplicationService } from '../applications/application/submit-application-service.js';
 import { ApplicationValidationError } from '../applications/domain/application-errors.js';
 import { InMemoryApplicationRepository } from '../applications/infrastructure/in-memory-application-repository.js';
@@ -83,6 +85,7 @@ function createDependencies() {
   const vacancyRepository = new InMemoryVacancyRepository();
   const contractService = new ContractService(employeeRepository);
   const personnelOrdersService = new PersonnelOrdersService(employeeRepository);
+  const hrReportsService = new HrReportsService({ employeeRepository, departmentRepository, contractService, leaveRequestRepository });
 
   return {
     createDepartmentService: new CreateDepartmentService(departmentRepository),
@@ -93,6 +96,7 @@ function createDependencies() {
     checkOutService: new CheckOutService(attendanceRecordRepository),
     contractService,
     personnelOrdersService,
+    hrReportsService,
     createVacancyService: new CreateVacancyService(vacancyRepository, departmentRepository),
     decideLeaveRequestService: new DecideLeaveRequestService(leaveRequestRepository),
     deleteEmployeeService: new DeleteEmployeeService(employeeRepository),
@@ -139,6 +143,8 @@ export function createAppHandler(dependencies = createDependencies()) {
       sendJson(response, 200, await dependencies.listDepartmentsService.execute());
       return;
     }
+
+    if (await handleReport(request, response, dependencies.hrReportsService)) return;
 
     if (request.method === 'POST' && request.url === '/api/v1/leave-requests') {
       try {
