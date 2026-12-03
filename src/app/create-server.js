@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { ContractError, ContractService } from '../contracts/contract-service.js';
+import { PersonnelOrderError, PersonnelOrdersService } from '../personnel/orders-service.js';
 import { SubmitApplicationService } from '../applications/application/submit-application-service.js';
 import { ApplicationValidationError } from '../applications/domain/application-errors.js';
 import { InMemoryApplicationRepository } from '../applications/infrastructure/in-memory-application-repository.js';
@@ -81,6 +82,7 @@ function createDependencies() {
   const workScheduleRepository = new InMemoryWorkScheduleRepository();
   const vacancyRepository = new InMemoryVacancyRepository();
   const contractService = new ContractService(employeeRepository);
+  const personnelOrdersService = new PersonnelOrdersService(employeeRepository);
 
   return {
     createDepartmentService: new CreateDepartmentService(departmentRepository),
@@ -90,6 +92,7 @@ function createDependencies() {
     submitApplicationService: new SubmitApplicationService(applicationRepository, vacancyRepository),
     checkOutService: new CheckOutService(attendanceRecordRepository),
     contractService,
+    personnelOrdersService,
     createVacancyService: new CreateVacancyService(vacancyRepository, departmentRepository),
     decideLeaveRequestService: new DecideLeaveRequestService(leaveRequestRepository),
     deleteEmployeeService: new DeleteEmployeeService(employeeRepository),
@@ -216,6 +219,54 @@ export function createAppHandler(dependencies = createDependencies()) {
     if (request.method === 'GET' && request.url?.startsWith('/api/v1/contracts')) {
       const employeeId = new URL(request.url, 'http://localhost').searchParams.get('employeeId');
       sendJson(response, 200, await dependencies.contractService.list(employeeId));
+      return;
+    }
+
+    if (request.method === 'POST' && request.url === '/api/v1/personnel-orders') {
+      try { sendJson(response, 201, await dependencies.personnelOrdersService.create(await readJsonBody(request))); }
+      catch (error) {
+        if (error instanceof EmployeeNotFoundError) { sendJson(response, 404, { error: error.message }); return; }
+        if (error instanceof PersonnelOrderError || error instanceof EmployeeValidationError) { sendJson(response, 400, { error: error.message }); return; }
+        throw error;
+      }
+      return;
+    }
+
+    if (request.method === 'GET' && request.url?.startsWith('/api/v1/personnel-orders')) {
+      const employeeId = new URL(request.url, 'http://localhost').searchParams.get('employeeId');
+      sendJson(response, 200, await dependencies.personnelOrdersService.list(employeeId)); return;
+    }
+
+    const employeeDocuments = request.url?.match(/^\/api\/v1\/employees\/([^/]+)\/documents$/)?.[1];
+    if (request.method === 'GET' && employeeDocuments) {
+      try { await dependencies.getEmployeeService.execute(employeeDocuments); }
+      catch (error) { if (error instanceof EmployeeNotFoundError) { sendJson(response, 404, { error: error.message }); return; } throw error; }
+      sendJson(response, 200, { contracts: await dependencies.contractService.list(employeeDocuments), orders: await dependencies.personnelOrdersService.list(employeeDocuments) }); return;
+    }
+
+    const contractTermination = request.url?.match(/^\/api\/v1\/contracts\/([^/]+)\/terminate$/);
+    if (request.method === 'POST' && contractTermination) {
+      try {
+        const contract = await dependencies.contractService.terminate(
+          contractTermination[1],
+          (await readJsonBody(request)).terminationDate
+        );
+        sendJson(response, 200, contract);
+      } catch (error) {
+        if (error instanceof ContractError || error instanceof EmployeeValidationError) {
+          const status = error.message === 'contract not found' ? 404 : error.message === 'contract is already terminated' ? 409 : 400;
+          sendJson(response, status, { error: error.message });
+          return;
+        }
+        throw error;
+      }
+      return;
+    }
+
+    const contractId = request.url?.match(/^\/api\/v1\/contracts\/([^/]+)$/)?.[1];
+    if (request.method === 'GET' && contractId) {
+      try { sendJson(response, 200, await dependencies.contractService.get(contractId)); }
+      catch (error) { if (error instanceof ContractError) { sendJson(response, 404, { error: error.message }); return; } throw error; }
       return;
     }
 

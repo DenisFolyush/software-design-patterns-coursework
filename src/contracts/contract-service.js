@@ -22,12 +22,28 @@ export class ContractService {
     const salary = Number(input?.salary);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < startDate) throw new ContractError('contract dates are invalid');
     if (!Number.isFinite(salary) || salary <= 0) throw new ContractError('salary must be positive');
-    const contract = Object.freeze({ id: randomUUID(), employeeId, startDate, endDate, salary });
+    const contract = Object.freeze({ id: randomUUID(), employeeId, startDate, endDate, salary, status: 'active' });
     this.contracts.set(contract.id, contract);
     return contract;
   }
 
   async list(employeeId) {
     return [...this.contracts.values()].filter((contract) => !employeeId || contract.employeeId === employeeId);
+  }
+
+  async get(id) {
+    const contract = this.contracts.get(id);
+    if (!contract) throw new ContractError('contract not found');
+    return contract;
+  }
+
+  async terminate(id, terminationDate) {
+    const contract = await this.get(id);
+    const endDate = required(terminationDate, 'terminationDate');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < contract.startDate) throw new ContractError('termination date is invalid');
+    if (contract.status === 'terminated') throw new ContractError('contract is already terminated');
+    const terminated = Object.freeze({ ...contract, endDate, status: 'terminated' });
+    this.contracts.set(id, terminated);
+    return terminated;
   }
 }
