@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { CabinetService, CabinetValidationError } from '../employee-cabinet/cabinet-service.js';
 import { ContractError, ContractService } from '../contracts/contract-service.js';
 import { PersonnelOrderError, PersonnelOrdersService } from '../personnel/orders-service.js';
 import { HrReportsService } from '../reports/hr-reports-service.js';
@@ -86,6 +87,7 @@ function createDependencies() {
   const contractService = new ContractService(employeeRepository);
   const personnelOrdersService = new PersonnelOrdersService(employeeRepository);
   const hrReportsService = new HrReportsService({ employeeRepository, departmentRepository, contractService, leaveRequestRepository });
+  const cabinetService = new CabinetService({ employeeRepository, departmentRepository, contractService, personnelOrdersService, leaveRequestRepository });
 
   return {
     createDepartmentService: new CreateDepartmentService(departmentRepository),
@@ -97,6 +99,7 @@ function createDependencies() {
     contractService,
     personnelOrdersService,
     hrReportsService,
+    cabinetService,
     createVacancyService: new CreateVacancyService(vacancyRepository, departmentRepository),
     decideLeaveRequestService: new DecideLeaveRequestService(leaveRequestRepository),
     deleteEmployeeService: new DeleteEmployeeService(employeeRepository),
@@ -112,6 +115,26 @@ function createDependencies() {
 
 export function createAppHandler(dependencies = createDependencies()) {
   return async (request, response) => {
+    const cabinetUrl = new URL(request.url, 'http://localhost');
+    const cabinetRoute = cabinetUrl.pathname.match(/^\/api\/v1\/employees\/([^/]+)\/(cabinet|salary)$/);
+    if (request.method === 'GET' && cabinetRoute) {
+      try {
+        for (const [key] of cabinetUrl.searchParams) {
+          if (key !== 'asOf' || cabinetUrl.searchParams.getAll(key).length !== 1) {
+            throw new CabinetValidationError('only one asOf parameter is supported');
+          }
+        }
+        const method = cabinetRoute[2] === 'cabinet' ? 'overview' : 'salary';
+        sendJson(response, 200, await dependencies.cabinetService[method](cabinetRoute[1], cabinetUrl.searchParams.get('asOf') ?? undefined));
+      } catch (error) {
+        if (error instanceof EmployeeNotFoundError || error instanceof CabinetValidationError) {
+          sendJson(response, error instanceof EmployeeNotFoundError ? 404 : 400, { error: error.message });
+          return;
+        }
+        throw error;
+      }
+      return;
+    }
     if (request.method === 'GET' && request.url === '/api/v1/health') {
       response.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
       response.end(HEALTH_RESPONSE);
@@ -510,5 +533,5 @@ export function createAppHandler(dependencies = createDependencies()) {
 }
 
 export function createAppServer() {
-  return createServer(createAppHandler);
+  return createServer(createAppHandler());
 }
