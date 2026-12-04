@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { serveWeb } from '../web/static-handler.js';
 import { AuthStore } from '../auth/auth-store.js';
 import { UserService } from '../auth/user-service.js';
 import { SessionService } from '../auth/session-service.js';
@@ -133,6 +134,7 @@ export function createDependencies(database, { authentication = false } = {}) {
 
 export function createAppHandler(dependencies = createDependencies()) {
   return async (request, response) => {
+    if (serveWeb(request, response)) return;
     if (dependencies.authentication && await authorizeRequest(request, response, dependencies)) return;
     if (/^\/api\/v1\/(applications|vacancies)(\/|\?|$)/.test(request.url) &&
       await handleRecruitment(request, response, dependencies)) return;
