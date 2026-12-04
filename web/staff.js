@@ -1,1 +1,122 @@
-export const staffViews = {};
+import { api, node, card, table, form, action, display, notify } from './app.js';
+
+const employeeOptions = (employees) => employees.map((employee) => [employee.id, `${employee.fullName} · ${employee.position}`]);
+
+async function employeesView() {
+  const [employees, departments] = await Promise.all([api('/api/v1/employees'), api('/api/v1/departments')]);
+  const root = node('div');
+  root.append(card('Працівники', table(['ПІБ', 'Посада', 'Email', 'Відділ'], employees.map((employee) => [
+    employee.fullName, employee.position, employee.email, departments.find((d) => d.id === employee.departmentId)?.name ?? '—'
+  ]))));
+  root.append(card('Створити відділ', form([{ name: 'name', label: 'Назва відділу' }], 'Створити', async (body) => {
+    await api('/api/v1/departments', 'POST', body); await display(employeesView); notify('Відділ створено.');
+  })));
+  if (departments.length) root.append(card('Додати працівника', form([
+    { name: 'fullName', label: 'ПІБ' }, { name: 'position', label: 'Посада' },
+    { name: 'email', label: 'Email', type: 'email' }, { name: 'phone', label: 'Телефон', type: 'tel' },
+    { name: 'departmentId', label: 'Відділ', options: departments.map((d) => [d.id, d.name]) }
+  ], 'Додати', async (body) => {
+    await api('/api/v1/employees', 'POST', body); await display(employeesView); notify('Працівника додано.');
+  })));
+  return root;
+}
+
+async function leaveView() {
+  const [requests, employees] = await Promise.all([api('/api/v1/leave-requests'), api('/api/v1/employees')]);
+  return card('Заявки на відсутність', table(['Працівник', 'Тип', 'Період', 'Статус', 'Рішення'], requests.map((request) => {
+    const actions = node('div', undefined, { class: 'actions' });
+    if (request.status === 'pending') for (const [path, title] of [['approve', 'Схвалити'], ['reject', 'Відхилити']]) {
+      actions.append(action(title, async () => {
+        if (!confirm(`${title} заявку?`)) return;
+        await api(`/api/v1/leave-requests/${request.id}/${path}`, 'POST'); await display(leaveView);
+      }, path === 'reject'));
+    }
+    return [employees.find((e) => e.id === request.employeeId)?.fullName ?? request.employeeId, request.leaveType,
+      `${request.startDate} — ${request.endDate}`, request.status, actions];
+  })));
+}
+
+async function recruitmentView() {
+  const [vacancies, applications, departments] = await Promise.all([api('/api/v1/vacancies'), api('/api/v1/applications'), api('/api/v1/departments')]);
+  const root = node('div');
+  root.append(card('Вакансії', table(['Посада', 'Статус', 'Дії'], vacancies.map((vacancy) => [vacancy.title, vacancy.status,
+    vacancy.status === 'open' ? action('Закрити вакансію', async () => {
+      if (!confirm('Закрити вакансію для нових кандидатур?')) return;
+      await api(`/api/v1/vacancies/${vacancy.id}/close`, 'POST'); await display(recruitmentView);
+    }) : '—'
+  ]))));
+  if (departments.length) root.append(card('Нова вакансія', form([
+    { name: 'title', label: 'Посада' }, { name: 'description', label: 'Опис' },
+    { name: 'departmentId', label: 'Відділ', options: departments.map((d) => [d.id, d.name]) }
+  ], 'Створити вакансію', async (body) => { await api('/api/v1/vacancies', 'POST', body); await display(recruitmentView); })));
+  root.append(card('Кандидатури', table(['Кандидат', 'Email', 'Вакансія', 'Статус', 'Рішення'], applications.map((candidate) => {
+    const actions = node('div', undefined, { class: 'actions' });
+    const statuses = candidate.status === 'submitted' ? [['interview', 'Співбесіда'], ['rejected', 'Відхилити']] :
+      candidate.status === 'interview' ? [['accepted', 'Прийняти'], ['rejected', 'Відхилити']] : [];
+    for (const [status, title] of statuses) actions.append(action(title, async () => {
+      const reason = status === 'rejected' ? prompt('Причина відхилення:') : '';
+      if (reason === null) return;
+      await api(`/api/v1/applications/${candidate.id}/status`, 'POST', { status, reason }); await display(recruitmentView);
+    }));
+    return [candidate.fullName, candidate.email, vacancies.find((v) => v.id === candidate.vacancyId)?.title ?? candidate.vacancyId, candidate.status, actions];
+  }))));
+  return root;
+}
+
+async function documentsView() {
+  const [employees, contracts, orders] = await Promise.all([api('/api/v1/employees'), api('/api/v1/contracts'), api('/api/v1/personnel-orders')]);
+  const root = node('div');
+  root.append(card('Контракти', table(['Працівник', 'Період', 'Зарплата', 'Статус'], contracts.map((contract) => [
+    employees.find((e) => e.id === contract.employeeId)?.fullName ?? contract.employeeId,
+    `${contract.startDate} — ${contract.endDate}`, contract.salary, contract.status
+  ]))));
+  root.append(card('Накази', table(['Працівник', 'Тип', 'Дата'], orders.map((order) => [
+    employees.find((e) => e.id === order.employeeId)?.fullName ?? order.employeeId, order.type, order.effectiveDate
+  ]))));
+  if (!employees.length) { root.append(node('p', 'Спершу додайте працівника.')); return root; }
+  root.append(card('Новий контракт', form([
+    { name: 'employeeId', label: 'Працівник', options: employeeOptions(employees) },
+    { name: 'startDate', label: 'Початок', type: 'date' }, { name: 'endDate', label: 'Завершення', type: 'date' },
+    { name: 'salary', label: 'Контрактна зарплата', type: 'number', min: '0.01', step: '0.01' }
+  ], 'Створити контракт', async (body) => { await api('/api/v1/contracts', 'POST', { ...body, salary: Number(body.salary) }); await display(documentsView); })));
+  root.append(card('Новий кадровий наказ', form([
+    { name: 'employeeId', label: 'Працівник', options: employeeOptions(employees) },
+    { name: 'type', label: 'Тип', options: [['hire', 'Прийняття'], ['transfer', 'Переведення'], ['dismissal', 'Звільнення']] },
+    { name: 'effectiveDate', label: 'Дата', type: 'date' }, { name: 'details', label: 'Примітка', required: false }
+  ], 'Зареєструвати наказ', async (body) => { await api('/api/v1/personnel-orders', 'POST', body); await display(documentsView); })));
+  return root;
+}
+
+async function reportsView() {
+  const root = card('HR-звіти');
+  const output = node('div');
+  root.append(form([
+    { name: 'report', label: 'Звіт', options: [['employees-by-department', 'Чисельність за відділами'], ['salary-expenses', 'Контрактні зарплати'], ['leave-analytics', 'Аналітика відсутностей']] },
+    { name: 'from', label: 'З дати', type: 'date', required: false }, { name: 'to', label: 'До дати', type: 'date', required: false }
+  ], 'Сформувати', async ({ report, ...filters }) => {
+    const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
+    const result = await api(`/api/v1/reports/${report}?${query}`);
+    const rows = Array.isArray(result) ? result : [result];
+    const columns = rows.length ? Object.keys(rows[0]) : [];
+    output.replaceChildren(table(columns, rows.map((row) => columns.map((key) => row[key]))));
+  }), output, node('p', 'Зарплатний звіт містить суми контрактів, а не фактичні виплати. Відсутності рахуються в календарних днях.'));
+  return root;
+}
+
+async function usersView(user) {
+  if (user.role !== 'admin') return card('Облікові записи', node('p', 'Створення користувачів доступне адміністратору.'));
+  const employees = await api('/api/v1/employees');
+  return card('Створення облікового запису', form([
+    { name: 'email', label: 'Email', type: 'email' }, { name: 'password', label: 'Пароль (12–128 символів)', type: 'password' },
+    { name: 'role', label: 'Роль', options: [['employee', 'Працівник'], ['hr', 'HR'], ['admin', 'Адміністратор']] },
+    { name: 'employeeId', label: 'Працівник (лише для ролі працівника)', options: [['', 'Без прив’язки'], ...employeeOptions(employees)], required: false }
+  ], 'Створити обліковий запис', async (body) => {
+    if (body.role !== 'employee') delete body.employeeId;
+    await api('/api/v1/users', 'POST', body); await display(usersView); notify('Обліковий запис створено.');
+  }));
+}
+
+export const staffViews = {
+  'Працівники': employeesView, 'Заявки': leaveView, 'Рекрутинг': recruitmentView,
+  'Документи': documentsView, 'Звіти': reportsView, 'Користувачі': usersView
+};
