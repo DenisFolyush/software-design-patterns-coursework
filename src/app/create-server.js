@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { SqliteRepository } from '../persistence/sqlite-repository.js';
 import { CabinetService, CabinetValidationError } from '../employee-cabinet/cabinet-service.js';
 import { ContractError, ContractService } from '../contracts/contract-service.js';
 import { PersonnelOrderError, PersonnelOrdersService } from '../personnel/orders-service.js';
@@ -76,16 +77,17 @@ async function readJsonBody(request) {
   }
 }
 
-function createDependencies() {
-  const departmentRepository = new InMemoryDepartmentRepository();
-  const applicationRepository = new InMemoryApplicationRepository();
-  const attendanceRecordRepository = new InMemoryAttendanceRecordRepository();
-  const employeeRepository = new InMemoryEmployeeRepository();
-  const leaveRequestRepository = new InMemoryLeaveRequestRepository();
-  const workScheduleRepository = new InMemoryWorkScheduleRepository();
-  const vacancyRepository = new InMemoryVacancyRepository();
-  const contractService = new ContractService(employeeRepository);
-  const personnelOrdersService = new PersonnelOrdersService(employeeRepository);
+export function createDependencies(database) {
+  const repository = (table, Adapter) => database ? new SqliteRepository(database, table) : new Adapter();
+  const departmentRepository = repository('departments', InMemoryDepartmentRepository);
+  const applicationRepository = repository('applications', InMemoryApplicationRepository);
+  const attendanceRecordRepository = repository('attendance', InMemoryAttendanceRecordRepository);
+  const employeeRepository = repository('employees', InMemoryEmployeeRepository);
+  const leaveRequestRepository = repository('leave_requests', InMemoryLeaveRequestRepository);
+  const workScheduleRepository = repository('work_schedules', InMemoryWorkScheduleRepository);
+  const vacancyRepository = repository('vacancies', InMemoryVacancyRepository);
+  const contractService = new ContractService(employeeRepository, database ? new SqliteRepository(database, 'contracts') : undefined);
+  const personnelOrdersService = new PersonnelOrdersService(employeeRepository, database ? new SqliteRepository(database, 'personnel_orders') : undefined);
   const hrReportsService = new HrReportsService({ employeeRepository, departmentRepository, contractService, leaveRequestRepository });
   const cabinetService = new CabinetService({ employeeRepository, departmentRepository, contractService, personnelOrdersService, leaveRequestRepository });
 
@@ -532,6 +534,13 @@ export function createAppHandler(dependencies = createDependencies()) {
   };
 }
 
-export function createAppServer() {
-  return createServer(createAppHandler());
+export function createAppServer(dependencies) {
+  const handler = createAppHandler(dependencies);
+  return createServer((request, response) => {
+    Promise.resolve(handler(request, response)).catch((error) => {
+      if (response.headersSent) { response.destroy(); return; }
+      const conflict = error.code === 'ERR_SQLITE_ERROR' && /constraint failed/i.test(error.message);
+      sendJson(response, conflict ? 409 : 500, { error: conflict ? 'record conflicts with stored data' : 'internal server error' });
+    });
+  });
 }
