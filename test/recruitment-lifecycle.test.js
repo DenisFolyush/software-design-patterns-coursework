@@ -6,6 +6,13 @@ import { SubmitApplicationService } from '../src/applications/application/submit
 import { InMemoryApplicationRepository } from '../src/applications/infrastructure/in-memory-application-repository.js';
 import { ApplicationQueryService } from '../src/recruitment/application-query-service.js';
 import { ApplicationWorkflowService } from '../src/recruitment/application-workflow-service.js';
+import { createAppHandler } from '../src/app/create-server.js';
+
+async function http(handler, method, url, body) {
+  const response = { writeHead(status) { this.status = status; }, end(value) { this.body = JSON.parse(value); } };
+  await handler({ method, url, async *[Symbol.asyncIterator]() { yield typeof body === 'string' ? body : JSON.stringify(body); } }, response);
+  return response;
+}
 
 test('closing a vacancy persists its state and stops new applications', async () => {
   const vacancies = new InMemoryVacancyRepository();
@@ -57,4 +64,22 @@ test('closed vacancies allow rejection but prohibit progressing candidates', asy
   for (const input of [null, [], { status: 'other' }, { status: 'rejected', reason: 1 }]) {
     await assert.rejects(() => service.execute('a', input), { status: 400 });
   }
+});
+
+test('HTTP recruiting workflow supports list, lookup, decisions and vacancy closure', async () => {
+  const handler = createAppHandler();
+  const department = (await http(handler, 'POST', '/api/v1/departments', { name: 'HR' })).body;
+  const vacancy = (await http(handler, 'POST', '/api/v1/vacancies', { title: 'Engineer', description: 'Work', departmentId: department.id })).body;
+  const application = (await http(handler, 'POST', '/api/v1/applications', { vacancyId: vacancy.id, fullName: 'Olena', email: 'olena@example.com' })).body;
+  assert.equal((await http(handler, 'GET', `/api/v1/vacancies/${vacancy.id}`)).body.status, 'open');
+  assert.equal((await http(handler, 'GET', `/api/v1/applications/${application.id}`)).body.id, application.id);
+  assert.equal((await http(handler, 'POST', `/api/v1/applications/${application.id}/status`, { status: 'interview' })).status, 200);
+  assert.equal((await http(handler, 'GET', `/api/v1/applications?vacancyId=${vacancy.id}&status=interview`)).body.length, 1);
+  assert.equal((await http(handler, 'POST', `/api/v1/vacancies/${vacancy.id}/close`)).status, 200);
+  assert.equal((await http(handler, 'POST', `/api/v1/applications/${application.id}/status`, { status: 'accepted' })).status, 409);
+  assert.equal((await http(handler, 'GET', '/api/v1/applications/missing')).status, 404);
+  assert.equal((await http(handler, 'GET', '/api/v1/applications?status=invalid')).status, 400);
+  assert.equal((await http(handler, 'GET', '/api/v1/applications?status=submitted&status=interview')).status, 400);
+  assert.equal((await http(handler, 'POST', `/api/v1/applications/${application.id}/status`, '{')).status, 400);
+  assert.equal((await http(handler, 'POST', `/api/v1/applications/${application.id}/status`, 'x'.repeat(17000))).status, 413);
 });

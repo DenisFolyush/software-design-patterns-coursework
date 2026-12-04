@@ -1,4 +1,8 @@
 import { createServer } from 'node:http';
+import { VacancyLifecycleService } from '../recruitment/vacancy-lifecycle-service.js';
+import { ApplicationQueryService } from '../recruitment/application-query-service.js';
+import { ApplicationWorkflowService } from '../recruitment/application-workflow-service.js';
+import { handleRecruitment } from '../recruitment/recruitment-http-handler.js';
 import { SqliteRepository } from '../persistence/sqlite-repository.js';
 import { CabinetService, CabinetValidationError } from '../employee-cabinet/cabinet-service.js';
 import { ContractError, ContractService } from '../contracts/contract-service.js';
@@ -101,6 +105,9 @@ export function createDependencies(database) {
     contractService,
     personnelOrdersService,
     hrReportsService,
+    vacancyLifecycle: new VacancyLifecycleService(vacancyRepository),
+    applicationQueries: new ApplicationQueryService(applicationRepository),
+    applicationWorkflow: new ApplicationWorkflowService(applicationRepository, vacancyRepository),
     cabinetService,
     createVacancyService: new CreateVacancyService(vacancyRepository, departmentRepository),
     decideLeaveRequestService: new DecideLeaveRequestService(leaveRequestRepository),
@@ -117,6 +124,8 @@ export function createDependencies(database) {
 
 export function createAppHandler(dependencies = createDependencies()) {
   return async (request, response) => {
+    if (/^\/api\/v1\/(applications|vacancies)(\/|\?|$)/.test(request.url) &&
+      await handleRecruitment(request, response, dependencies)) return;
     const cabinetUrl = new URL(request.url, 'http://localhost');
     const cabinetRoute = cabinetUrl.pathname.match(/^\/api\/v1\/employees\/([^/]+)\/(cabinet|salary)$/);
     if (request.method === 'GET' && cabinetRoute) {
