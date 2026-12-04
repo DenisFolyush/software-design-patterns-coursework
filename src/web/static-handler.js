@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 const ASSETS = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/assets/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/assets/staff.js': ['staff.js', 'text/javascript; charset=utf-8'],
+  '/assets/employee.js': ['employee.js', 'text/javascript; charset=utf-8'],
   '/assets/style.css': ['style.css', 'text/css; charset=utf-8']
 };
 
