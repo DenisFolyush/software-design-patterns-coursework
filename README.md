@@ -1,5 +1,7 @@
 # HR Management System
 
+Production startup uses SQLite. See [Database setup and migrations](docs/database.md) for configuration and backups.
+
 Employee cabinet and salary queries are documented in [Employee cabinet API](docs/employee-cabinet-api.md).
 
 Report parameters, CSV exports, calculation rules and limitations are documented in [Reports API](docs/reports-api.md).
