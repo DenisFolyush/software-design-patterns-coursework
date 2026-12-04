@@ -1,5 +1,7 @@
 # HR Management System
 
+See [Recruitment API](docs/recruitment-api.md) for vacancy closure, candidate lists and review decisions.
+
 Production startup uses SQLite. See [Database setup and migrations](docs/database.md) for configuration and backups.
 
 Employee cabinet and salary queries are documented in [Employee cabinet API](docs/employee-cabinet-api.md).

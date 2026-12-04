@@ -7,6 +7,11 @@ import { InMemoryApplicationRepository } from '../src/applications/infrastructur
 import { ApplicationQueryService } from '../src/recruitment/application-query-service.js';
 import { ApplicationWorkflowService } from '../src/recruitment/application-workflow-service.js';
 import { createAppHandler } from '../src/app/create-server.js';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openDatabase } from '../src/persistence/database.js';
+import { SqliteRepository } from '../src/persistence/sqlite-repository.js';
 
 async function http(handler, method, url, body) {
   const response = { writeHead(status) { this.status = status; }, end(value) { this.body = JSON.parse(value); } };
@@ -82,4 +87,33 @@ test('HTTP recruiting workflow supports list, lookup, decisions and vacancy clos
   assert.equal((await http(handler, 'GET', '/api/v1/applications?status=submitted&status=interview')).status, 400);
   assert.equal((await http(handler, 'POST', `/api/v1/applications/${application.id}/status`, '{')).status, 400);
   assert.equal((await http(handler, 'POST', `/api/v1/applications/${application.id}/status`, 'x'.repeat(17000))).status, 413);
+});
+
+test('SQLite retains recruiting decisions, history and vacancy closure after reopening', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'hrms-recruitment-'));
+  const path = join(directory, 'test.sqlite');
+  let database = openDatabase(path);
+  try {
+    await new SqliteRepository(database, 'departments').save({ id: 'd', name: 'HR' });
+    let vacancies = new SqliteRepository(database, 'vacancies');
+    let applications = new SqliteRepository(database, 'applications');
+    await vacancies.save({ id: 'v', departmentId: 'd', status: 'open' });
+    await applications.save({ id: 'a', vacancyId: 'v', status: 'submitted' });
+    const workflow = new ApplicationWorkflowService(applications, vacancies);
+    await workflow.execute('a', { status: 'interview' });
+    await workflow.execute('a', { status: 'accepted' });
+    await new VacancyLifecycleService(vacancies).close('v');
+    database.close();
+    database = openDatabase(path);
+    applications = new SqliteRepository(database, 'applications');
+    vacancies = new SqliteRepository(database, 'vacancies');
+    const restored = await new ApplicationQueryService(applications).get('a');
+    assert.equal(restored.status, 'accepted');
+    assert.equal(restored.history.length, 2);
+    assert.equal((await vacancies.findById('v')).status, 'closed');
+    await assert.rejects(() => new ApplicationWorkflowService(applications, vacancies).execute('a', { status: 'interview' }), { status: 409 });
+  } finally {
+    database.close();
+    rmSync(directory, { recursive: true });
+  }
 });
