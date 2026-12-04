@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { DocumentRepository } from '../persistence/document-repository.js';
 import { EmployeeNotFoundError } from '../employees/domain/employee-errors.js';
 
 export class PersonnelOrderError extends Error {}
@@ -11,7 +12,7 @@ function text(value, name) {
 }
 
 export class PersonnelOrdersService {
-  constructor(employeeRepository) { this.employeeRepository = employeeRepository; this.orders = new Map(); }
+  constructor(employeeRepository, repository = new DocumentRepository()) { this.employeeRepository = employeeRepository; this.repository = repository; }
   async create(input) {
     const employeeId = text(input?.employeeId, 'employeeId');
     if (!await this.employeeRepository.findById(employeeId)) throw new EmployeeNotFoundError('employee not found');
@@ -20,7 +21,7 @@ export class PersonnelOrdersService {
     const effectiveDate = text(input?.effectiveDate, 'effectiveDate');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) throw new PersonnelOrderError('effectiveDate must be an ISO date');
     const order = Object.freeze({ id: randomUUID(), employeeId, type, effectiveDate, details: typeof input?.details === 'string' ? input.details.trim() : '', status: 'issued' });
-    this.orders.set(order.id, order); return order;
+    await this.repository.save(order); return order;
   }
-  async list(employeeId) { return [...this.orders.values()].filter((order) => !employeeId || order.employeeId === employeeId); }
+  async list(employeeId) { return this.repository.findAll({ employeeId }); }
 }

@@ -5,7 +5,7 @@
   "description": "Incremental HR Management System coursework project",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "start": "node src/app/server.js",
