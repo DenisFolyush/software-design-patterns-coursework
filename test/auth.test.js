@@ -5,6 +5,9 @@ import { AuthStore } from '../src/auth/auth-store.js';
 import { UserService } from '../src/auth/user-service.js';
 import { verifyPassword } from '../src/auth/passwords.js';
 import { SessionService } from '../src/auth/session-service.js';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 test('users store salted password hashes and bootstrap cannot overwrite accounts', async () => {
   const database = openDatabase();
@@ -43,4 +46,32 @@ test('sessions expire, revoke and never store raw bearer tokens', async () => {
     for (let i = 0; i < 5; i++) await assert.rejects(() => sessions.login({ email: 'hr@example.com', password: 'wrong' }), { status: 401 });
     await assert.rejects(() => sessions.login({ email: 'hr@example.com', password: 'wrong' }), { status: 429 });
   } finally { database.close(); }
+});
+
+test('migration upgrades a v1 database and sessions survive reopening', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'hrms-auth-'));
+  const path = join(directory, 'test.sqlite');
+  let database = openDatabase(path);
+  try {
+    // Reconstruct the previous schema to exercise upgrade, not just fresh creation.
+    database.exec('DROP TABLE sessions; DROP TABLE users; DELETE FROM schema_migrations WHERE version = 2;');
+    database.prepare('INSERT INTO departments(id, data) VALUES (?, ?)').run('d', '{"id":"d","name":"HR"}');
+    database.close();
+    database = openDatabase(path);
+    assert.equal(database.prepare('SELECT COUNT(*) AS count FROM departments').get().count, 1);
+    let store = new AuthStore(database);
+    await new UserService(store).create({ email: 'admin@example.com', password: 'strong-password-123', role: 'admin' }, true);
+    const login = await new SessionService(store).login({ email: 'admin@example.com', password: 'strong-password-123' });
+    database.close();
+    database = openDatabase(path);
+    store = new AuthStore(database);
+    const sessions = new SessionService(store);
+    const identity = sessions.authenticate(`Bearer ${login.token}`);
+    assert.equal(identity.user.role, 'admin');
+    sessions.logout(identity.hash);
+    assert.throws(() => sessions.authenticate(`Bearer ${login.token}`), { status: 401 });
+  } finally {
+    database.close();
+    rmSync(directory, { recursive: true });
+  }
 });
