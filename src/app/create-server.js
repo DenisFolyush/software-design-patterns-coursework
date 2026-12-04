@@ -1,4 +1,8 @@
 import { createServer } from 'node:http';
+import { AuthStore } from '../auth/auth-store.js';
+import { UserService } from '../auth/user-service.js';
+import { SessionService } from '../auth/session-service.js';
+import { authorizeRequest } from '../auth/auth-http.js';
 import { VacancyLifecycleService } from '../recruitment/vacancy-lifecycle-service.js';
 import { ApplicationQueryService } from '../recruitment/application-query-service.js';
 import { ApplicationWorkflowService } from '../recruitment/application-workflow-service.js';
@@ -81,7 +85,8 @@ async function readJsonBody(request) {
   }
 }
 
-export function createDependencies(database) {
+export function createDependencies(database, { authentication = false } = {}) {
+  if (authentication && !database) throw new Error('Authentication requires SQLite');
   const repository = (table, Adapter) => database ? new SqliteRepository(database, table) : new Adapter();
   const departmentRepository = repository('departments', InMemoryDepartmentRepository);
   const applicationRepository = repository('applications', InMemoryApplicationRepository);
@@ -96,6 +101,10 @@ export function createDependencies(database) {
   const cabinetService = new CabinetService({ employeeRepository, departmentRepository, contractService, personnelOrdersService, leaveRequestRepository });
 
   return {
+    authentication: authentication ? {
+      users: new UserService(new AuthStore(database)),
+      sessions: new SessionService(new AuthStore(database))
+    } : undefined,
     createDepartmentService: new CreateDepartmentService(departmentRepository),
     createEmployeeService: new CreateEmployeeService(employeeRepository, departmentRepository),
     createWorkScheduleService: new CreateWorkScheduleService(workScheduleRepository, employeeRepository),
@@ -124,6 +133,7 @@ export function createDependencies(database) {
 
 export function createAppHandler(dependencies = createDependencies()) {
   return async (request, response) => {
+    if (dependencies.authentication && await authorizeRequest(request, response, dependencies)) return;
     if (/^\/api\/v1\/(applications|vacancies)(\/|\?|$)/.test(request.url) &&
       await handleRecruitment(request, response, dependencies)) return;
     const cabinetUrl = new URL(request.url, 'http://localhost');
