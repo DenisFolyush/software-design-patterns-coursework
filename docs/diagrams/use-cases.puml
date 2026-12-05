@@ -1,0 +1,45 @@
+@startuml
+left to right direction
+actor "Кандидат" as Candidate
+actor "Користувач" as User
+actor "Працівник" as Employee
+actor "HR" as HR
+actor "Адміністратор" as Admin
+Employee --|> User
+HR --|> User
+Admin --|> HR
+rectangle HRMS {
+  usecase "Увійти / вийти" as Login
+  usecase "Переглянути вакансії" as Vacancies
+  usecase "Подати кандидатуру" as Apply
+  usecase "Переглянути власний кабінет" as Cabinet
+  usecase "Подати заявку на відсутність" as Leave
+  usecase "Переглянути власні графіки" as Schedule
+  usecase "Керувати працівниками та відділами" as People
+  usecase "Розглянути заявки" as Review
+  usecase "Зареєструвати графік і присутність" as Attendance
+  usecase "Керувати вакансіями й кандидатурами" as Recruitment
+  usecase "Зареєструвати кадрові документи" as Documents
+  usecase "Завершити контракт" as Terminate
+  usecase "Сформувати / експортувати звіт" as Reports
+  usecase "Створити обліковий запис" as Accounts
+}
+User --> Login
+Candidate --> Vacancies
+Candidate --> Apply
+Employee --> Cabinet
+Employee --> Leave
+Employee --> Schedule
+HR --> People
+HR --> Review
+HR --> Attendance
+HR --> Recruitment
+HR --> Documents
+HR --> Terminate
+HR --> Reports
+Admin --> Accounts
+note bottom of Login
+  Вхід є передумовою приватних сценаріїв,
+  а не операцією, що повторюється для кожного запиту.
+end note
+@enduml
