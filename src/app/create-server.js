@@ -74,6 +74,16 @@ function sendJson(response, statusCode, body) {
   response.end(JSON.stringify(body));
 }
 
+function employeeFilter(request) {
+  const params = new URL(request.url, 'http://localhost').searchParams;
+  for (const [key, value] of params) {
+    if (key !== 'employeeId' || !value.trim() || params.getAll(key).length !== 1) {
+      throw new HttpInputError('only one nonempty employeeId filter is supported');
+    }
+  }
+  return params.get('employeeId');
+}
+
 export function createDependencies(database, { authentication = false } = {}) {
   if (authentication && !database) throw new Error('Authentication requires SQLite');
   const repository = (table, Adapter) => database ? new SqliteRepository(database, table) : new Adapter();
@@ -260,7 +270,7 @@ export function createAppHandler(dependencies = createDependencies()) {
     }
 
     if (request.method === 'GET' && new URL(request.url, 'http://localhost').pathname === '/api/v1/contracts') {
-      const employeeId = new URL(request.url, 'http://localhost').searchParams.get('employeeId');
+      const employeeId = employeeFilter(request);
       sendJson(response, 200, await dependencies.contractService.list(employeeId));
       return;
     }
@@ -275,8 +285,8 @@ export function createAppHandler(dependencies = createDependencies()) {
       return;
     }
 
-    if (request.method === 'GET' && request.url?.startsWith('/api/v1/personnel-orders')) {
-      const employeeId = new URL(request.url, 'http://localhost').searchParams.get('employeeId');
+    if (request.method === 'GET' && new URL(request.url, 'http://localhost').pathname === '/api/v1/personnel-orders') {
+      const employeeId = employeeFilter(request);
       sendJson(response, 200, await dependencies.personnelOrdersService.list(employeeId)); return;
     }
 

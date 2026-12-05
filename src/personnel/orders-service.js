@@ -19,7 +19,9 @@ export class PersonnelOrdersService {
     const type = text(input?.type, 'type');
     if (!TYPES.has(type)) throw new PersonnelOrderError('type must be hire, transfer, or dismissal');
     const effectiveDate = text(input?.effectiveDate, 'effectiveDate');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) throw new PersonnelOrderError('effectiveDate must be an ISO date');
+    const parsedDate = new Date(`${effectiveDate}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate) || Number.isNaN(parsedDate.valueOf()) || parsedDate.toISOString().slice(0, 10) !== effectiveDate) throw new PersonnelOrderError('effectiveDate must be a calendar date');
+    if (input.details !== undefined && typeof input.details !== 'string') throw new PersonnelOrderError('details must be text');
     const order = Object.freeze({ id: randomUUID(), employeeId, type, effectiveDate, details: typeof input?.details === 'string' ? input.details.trim() : '', status: 'issued' });
     await this.repository.save(order); return order;
   }

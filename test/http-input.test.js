@@ -49,3 +49,17 @@ test('clients cannot choose IDs or overwrite records through creation endpoints'
   const second = await create('departments', { name: 'Engineering' });
   assert.notEqual(second.id, department.id);
 });
+
+test('document lists match exact paths and reject ambiguous filters', async () => {
+  const handler = createAppHandler();
+  for (const [url, expected] of [
+    ['/api/v1/personnel-orders-extra', 404], ['/api/v1/personnel-orders/unknown', 404],
+    ['/api/v1/contracts-extra', 404], ['/api/v1/contracts/missing', 404],
+    ['/api/v1/personnel-orders?employeeId=', 400], ['/api/v1/contracts?employeeId=a&employeeId=b', 400],
+    ['/api/v1/contracts?unknown=x', 400], ['/api/v1/personnel-orders?employeeId=missing', 200]
+  ]) {
+    const response = { writeHead(status) { this.status = status; }, end() {} };
+    await handler({ method: 'GET', url }, response);
+    assert.equal(response.status, expected, url);
+  }
+});

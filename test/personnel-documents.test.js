@@ -38,3 +38,14 @@ test('contracts reject impossible dates, nonnumeric salaries and termination bey
     assert.equal((await service.get(contract.id)).status, 'active');
   }
 });
+
+test('personnel orders require real calendar dates and typed details', async () => {
+  const service = new PersonnelOrdersService(employeeRepository);
+  for (const input of [
+    { effectiveDate: '2026-02-30' }, { effectiveDate: '2025-02-29' },
+    { effectiveDate: '2026-12-01', details: {} }
+  ]) {
+    await assert.rejects(() => service.create({ employeeId: 'employee-1', type: 'hire', ...input }), PersonnelOrderError);
+  }
+  assert.equal((await service.create({ employeeId: 'employee-1', type: 'hire', effectiveDate: '2028-02-29' })).effectiveDate, '2028-02-29');
+});
