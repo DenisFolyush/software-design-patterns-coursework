@@ -3,6 +3,10 @@ export class OrderExecutionError extends Error {
 }
 
 export function planOrderExecution({ order, employee, department, contracts, today }) {
+  const parsed = new Date(`${order.effectiveDate}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(order.effectiveDate) || Number.isNaN(parsed.valueOf()) || parsed.toISOString().slice(0, 10) !== order.effectiveDate) {
+    throw new OrderExecutionError('effectiveDate must be a calendar date');
+  }
   if (order.status !== 'issued') throw new OrderExecutionError('order has already been executed', 409);
   if (order.effectiveDate > today) throw new OrderExecutionError('future orders cannot be executed yet');
   if (employee.employmentEffectiveDate && order.effectiveDate < employee.employmentEffectiveDate) {

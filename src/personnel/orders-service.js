@@ -23,7 +23,12 @@ export class PersonnelOrdersService {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate) || Number.isNaN(parsedDate.valueOf()) || parsedDate.toISOString().slice(0, 10) !== effectiveDate) throw new PersonnelOrderError('effectiveDate must be a calendar date');
     if (input.details !== undefined && typeof input.details !== 'string') throw new PersonnelOrderError('details must be text');
     const order = Object.freeze({ id: randomUUID(), employeeId, type, effectiveDate, details: typeof input?.details === 'string' ? input.details.trim() : '', status: 'issued' });
-    await this.repository.save(order); return order;
+    const linkage = {};
+    for (const key of ['contractId', 'departmentId', 'position']) {
+      if (input[key] !== undefined) linkage[key] = text(input[key], key);
+    }
+    const linkedOrder = Object.freeze({ ...order, ...linkage });
+    await this.repository.save(linkedOrder); return linkedOrder;
   }
   async list(employeeId) { return this.repository.findAll({ employeeId }); }
 }
