@@ -18,7 +18,13 @@ export class UpdateEmployeeService {
       throw new EmployeeNotFoundError('employee not found');
     }
 
-    const employee = createEmployee({ ...input, id });
+    const employee = Object.freeze({
+      ...createEmployee({ ...input, id }),
+      ...(existingEmployee.employmentStatus ? {
+        employmentStatus: existingEmployee.employmentStatus,
+        employmentEffectiveDate: existingEmployee.employmentEffectiveDate
+      } : {})
+    });
     const department = await this.departmentRepository.findById(employee.departmentId);
 
     if (!department) {
