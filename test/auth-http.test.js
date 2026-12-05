@@ -40,6 +40,22 @@ test('HTTP authorization blocks anonymous access and isolates employee records',
     assert.equal((await call(handler, 'POST', '/api/v1/leave-requests', { ...leave, employeeId: 'e2' }, tokens.employee)).status, 403);
     assert.equal((await call(handler, 'GET', '/api/v1/leave-requests', undefined, tokens.employee)).body.length, 1);
     assert.equal((await call(handler, 'GET', '/api/v1/leave-requests?employeeId=e2', undefined, tokens.employee)).status, 403);
+    await call(handler, 'POST', '/api/v1/work-schedules', { employeeId: 'e1', workDays: ['monday'], startTime: '09:00', endTime: '18:00' }, tokens.hr);
+    await call(handler, 'POST', '/api/v1/work-schedules', { employeeId: 'e2', workDays: ['tuesday'], startTime: '09:00', endTime: '18:00' }, tokens.hr);
+    const attendance = await call(handler, 'POST', '/api/v1/attendance-records/check-in', { employeeId: 'e1', workDate: '2026-12-01', checkInTime: '09:00' }, tokens.hr);
+    await call(handler, 'POST', '/api/v1/attendance-records/check-in', { employeeId: 'e2', workDate: '2026-12-01', checkInTime: '09:00' }, tokens.hr);
+    for (const resource of ['work-schedules', 'attendance-records']) {
+      const mine = await call(handler, 'GET', `/api/v1/${resource}`, undefined, tokens.employee);
+      assert.equal(mine.body.length, 1);
+      assert.equal(mine.body[0].employeeId, 'e1');
+      assert.equal((await call(handler, 'GET', `/api/v1/${resource}?employeeId=e2`, undefined, tokens.employee)).status, 403);
+      assert.equal((await call(handler, 'GET', `/api/v1/${resource}`, undefined, tokens.hr)).body.length, 2);
+      assert.equal((await call(handler, 'GET', `/api/v1/${resource}?unknown=x`, undefined, tokens.hr)).status, 400);
+    }
+    assert.equal((await call(handler, 'POST', `/api/v1/attendance-records/${attendance.body.id}/check-out`, { checkOutTime: '18:00' }, tokens.employee)).status, 403);
+    const contract = await call(handler, 'POST', '/api/v1/contracts', { employeeId: 'e1', startDate: '2026-01-01', endDate: '2026-12-31', salary: 1000 }, tokens.hr);
+    const single = await call(handler, 'GET', `/api/v1/contracts/${contract.body.id}`, undefined, tokens.hr);
+    assert.equal(single.body.id, contract.body.id);
     assert.equal((await call(handler, 'POST', '/api/v1/leave-requests/anything/approve', {}, tokens.employee)).status, 403);
     assert.equal((await call(handler, 'POST', '/api/v1/auth/logout', {}, tokens.employee)).status, 204);
     assert.equal((await call(handler, 'GET', '/api/v1/auth/me', undefined, tokens.employee)).status, 401);

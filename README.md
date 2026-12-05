@@ -1,5 +1,9 @@
 # HR Management System
 
+Working-time lists and employee access rules: [Working-time API](docs/working-time-api.md).
+
+The browser interface is served at `/` by `npm start`. Available screens and verification limits: [Web interface](docs/web-interface.md).
+
 Before the first production startup, create an administrator following [Authentication and roles](docs/authentication.md). Private API requests now require a bearer token.
 
 See [Recruitment API](docs/recruitment-api.md) for vacancy closure, candidate lists and review decisions.

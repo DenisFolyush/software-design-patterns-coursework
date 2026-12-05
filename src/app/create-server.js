@@ -1,4 +1,6 @@
 import { createServer } from 'node:http';
+import { handleTimeRead } from '../work-schedules/time-read-handler.js';
+import { serveWeb } from '../web/static-handler.js';
 import { AuthStore } from '../auth/auth-store.js';
 import { UserService } from '../auth/user-service.js';
 import { SessionService } from '../auth/session-service.js';
@@ -114,6 +116,7 @@ export function createDependencies(database, { authentication = false } = {}) {
     contractService,
     personnelOrdersService,
     hrReportsService,
+    timeRepositories: { schedules: workScheduleRepository, attendance: attendanceRecordRepository },
     vacancyLifecycle: new VacancyLifecycleService(vacancyRepository),
     applicationQueries: new ApplicationQueryService(applicationRepository),
     applicationWorkflow: new ApplicationWorkflowService(applicationRepository, vacancyRepository),
@@ -133,7 +136,10 @@ export function createDependencies(database, { authentication = false } = {}) {
 
 export function createAppHandler(dependencies = createDependencies()) {
   return async (request, response) => {
+    if (serveWeb(request, response)) return;
     if (dependencies.authentication && await authorizeRequest(request, response, dependencies)) return;
+    if (request.method === 'GET' && /^\/api\/v1\/(work-schedules|attendance-records)(\?|$)/.test(request.url) &&
+      await handleTimeRead(request, response, dependencies.timeRepositories)) return;
     if (/^\/api\/v1\/(applications|vacancies)(\/|\?|$)/.test(request.url) &&
       await handleRecruitment(request, response, dependencies)) return;
     const cabinetUrl = new URL(request.url, 'http://localhost');
@@ -266,7 +272,7 @@ export function createAppHandler(dependencies = createDependencies()) {
       return;
     }
 
-    if (request.method === 'GET' && request.url?.startsWith('/api/v1/contracts')) {
+    if (request.method === 'GET' && new URL(request.url, 'http://localhost').pathname === '/api/v1/contracts') {
       const employeeId = new URL(request.url, 'http://localhost').searchParams.get('employeeId');
       sendJson(response, 200, await dependencies.contractService.list(employeeId));
       return;

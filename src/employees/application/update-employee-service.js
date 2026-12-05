@@ -18,7 +18,7 @@ export class UpdateEmployeeService {
       throw new EmployeeNotFoundError('employee not found');
     }
 
-    const employee = createEmployee({ id, ...input });
+    const employee = createEmployee({ ...input, id });
     const department = await this.departmentRepository.findById(employee.departmentId);
 
     if (!department) {

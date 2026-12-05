@@ -10,7 +10,7 @@ export class CreateEmployeeService {
   }
 
   async execute(input) {
-    const employee = createEmployee({ id: randomUUID(), ...input });
+    const employee = createEmployee({ ...input, id: randomUUID() });
     const existingEmployee = await this.employeeRepository.findByEmail(employee.email);
 
     if (existingEmployee) {

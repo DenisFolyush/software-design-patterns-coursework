@@ -43,7 +43,7 @@ export async function authorizeRequest(request, response, services) {
     const employeeId = identity.user.employeeId;
     const employeeRoute = url.pathname.match(/^\/api\/v1\/employees\/([^/]+)(?:\/(cabinet|salary|documents))?$/);
     if (method === 'GET' && employeeRoute && employeeRoute[1] === employeeId) return false;
-    if (method === 'GET' && url.pathname === '/api/v1/leave-requests') {
+    if (method === 'GET' && ['/api/v1/leave-requests', '/api/v1/work-schedules', '/api/v1/attendance-records'].includes(url.pathname)) {
       if (url.searchParams.getAll('employeeId').some((value) => value !== employeeId)) throw new AuthError('forbidden', 403);
       url.searchParams.set('employeeId', employeeId);
       request.url = url.pathname + url.search;

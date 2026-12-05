@@ -1,0 +1,29 @@
+:root { font-family: system-ui, sans-serif; color: #17263c; background: #f0f4f9; font-size: 16px; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { background: #132b48; color: white; padding: 1.25rem 5%; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.brand { color: white; text-decoration: none; font-size: 1.5rem; font-weight: 750; }
+.brand span { font-weight: 400; font-size: 1rem; margin-left: 1rem; }
+main { max-width: 1200px; margin: 2rem auto; padding: 0 1rem; min-height: 70vh; }
+.card { background: white; border: 1px solid #d3dfec; border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; }
+.narrow { max-width: 480px; margin: 4rem auto; }
+h1 { font-size: 2rem; } h1, h2 { margin-top: 0; }
+p { line-height: 1.6; }
+.eyebrow { color: #215da1; font-weight: 650; }
+form { display: grid; gap: 1rem; } label { display: grid; gap: .4rem; font-size: .95rem; }
+input, select, button { font: inherit; padding: .7rem .9rem; border-radius: 6px; border: 1px solid #a6b8cc; max-width: 100%; }
+button { background: #205bb1; color: white; cursor: pointer; border-color: #205bb1; }
+button.secondary { background: white; color: #173f74; } button.danger { background: #a22637; border-color: #a22637; }
+button:disabled { opacity: .6; cursor: wait; }
+:focus-visible { outline: 3px solid #cf8100; outline-offset: 3px; }
+nav, .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1.5rem; }
+nav button[aria-current="page"] { background: #132b48; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(260px,1fr)); gap: 1.5rem; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; } th, td { padding: .9rem; text-align: left; border-bottom: 1px solid #dae3ee; vertical-align: top; }
+th { background: #f1f5fb; } td button { margin: .2rem; }
+#notice:not(:empty) { padding: 1rem; background: #e0eafa; border-left: 4px solid #205bb1; margin-bottom: 1rem; }
+#notice.error { background: #ffe8e8; border-color: #a22637; }
+footer { text-align: center; padding: 1.5rem; color: #51637c; }
+[hidden] { display: none !important; }
+@media(max-width:600px) { .brand span { display: none; } header { align-items: flex-start; } main { margin-top: 1rem; } .card { padding: 1rem; } }
