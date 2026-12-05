@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { HttpInputError, readJsonBody } from '../shared/read-json-body.js';
 import { handleTimeRead } from '../work-schedules/time-read-handler.js';
 import { serveWeb } from '../web/static-handler.js';
 import { AuthStore } from '../auth/auth-store.js';
@@ -73,20 +74,6 @@ function sendJson(response, statusCode, body) {
   response.end(JSON.stringify(body));
 }
 
-async function readJsonBody(request) {
-  let body = '';
-
-  for await (const chunk of request) {
-    body += chunk;
-  }
-
-  try {
-    return JSON.parse(body);
-  } catch {
-    throw new EmployeeValidationError('request body must be valid JSON');
-  }
-}
-
 export function createDependencies(database, { authentication = false } = {}) {
   if (authentication && !database) throw new Error('Authentication requires SQLite');
   const repository = (table, Adapter) => database ? new SqliteRepository(database, table) : new Adapter();
@@ -135,7 +122,7 @@ export function createDependencies(database, { authentication = false } = {}) {
 }
 
 export function createAppHandler(dependencies = createDependencies()) {
-  return async (request, response) => {
+  const handler = async (request, response) => {
     if (serveWeb(request, response)) return;
     if (dependencies.authentication && await authorizeRequest(request, response, dependencies)) return;
     if (request.method === 'GET' && /^\/api\/v1\/(work-schedules|attendance-records)(\?|$)/.test(request.url) &&
@@ -556,6 +543,13 @@ export function createAppHandler(dependencies = createDependencies()) {
     }
 
     sendJson(response, 404, { error: 'Not found' });
+  };
+  return async (request, response) => {
+    try { await handler(request, response); }
+    catch (error) {
+      if (!(error instanceof HttpInputError)) throw error;
+      sendJson(response, error.status, { error: error.message });
+    }
   };
 }
 
