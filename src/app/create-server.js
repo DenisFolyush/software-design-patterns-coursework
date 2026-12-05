@@ -268,7 +268,7 @@ export function createAppHandler(dependencies = createDependencies()) {
       return;
     }
 
-    if (request.method === 'GET' && request.url?.startsWith('/api/v1/contracts')) {
+    if (request.method === 'GET' && new URL(request.url, 'http://localhost').pathname === '/api/v1/contracts') {
       const employeeId = new URL(request.url, 'http://localhost').searchParams.get('employeeId');
       sendJson(response, 200, await dependencies.contractService.list(employeeId));
       return;

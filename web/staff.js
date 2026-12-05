@@ -85,10 +85,21 @@ async function recruitmentView() {
 async function documentsView() {
   const [employees, contracts, orders] = await Promise.all([api('/api/v1/employees'), api('/api/v1/contracts'), api('/api/v1/personnel-orders')]);
   const root = node('div');
-  root.append(card('Контракти', table(['Працівник', 'Період', 'Зарплата', 'Статус'], contracts.map((contract) => [
+  const editor = node('div');
+  root.append(card('Контракти', table(['Працівник', 'Період', 'Зарплата', 'Статус', 'Дії'], contracts.map((contract) => [
     employees.find((e) => e.id === contract.employeeId)?.fullName ?? contract.employeeId,
-    `${contract.startDate} — ${contract.endDate}`, contract.salary, contract.status
+    `${contract.startDate} — ${contract.endDate}`, contract.salary, contract.status,
+    contract.status === 'active' ? action('Завершити контракт', () => {
+      editor.replaceChildren(card('Завершення контракту', form([
+        { name: 'terminationDate', label: 'Останній день контракту', type: 'date', min: contract.startDate, value: contract.endDate }
+      ], 'Підтвердити завершення', async (body) => {
+        if (!confirm('Завершити контракт? Ця дія змінить розрахунок контрактної зарплати.')) return;
+        await api(`/api/v1/contracts/${contract.id}/terminate`, 'POST', body); await display(documentsView);
+      }), action('Скасувати', () => editor.replaceChildren())));
+      editor.querySelector('input')?.focus();
+    }) : '—'
   ]))));
+  root.append(editor);
   root.append(card('Накази', table(['Працівник', 'Тип', 'Дата'], orders.map((order) => [
     employees.find((e) => e.id === order.employeeId)?.fullName ?? order.employeeId, order.type, order.effectiveDate
   ]))));
