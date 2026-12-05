@@ -146,7 +146,38 @@ async function usersView(user) {
   }));
 }
 
+async function timeView() {
+  const [employees, schedules, attendance] = await Promise.all([
+    api('/api/v1/employees'), api('/api/v1/work-schedules'), api('/api/v1/attendance-records')
+  ]);
+  const name = (id) => employees.find((e) => e.id === id)?.fullName ?? id;
+  const root = node('div');
+  root.append(card('Робочі графіки', table(['Працівник', 'Дні', 'Зміна'], schedules.map((s) => [name(s.employeeId), s.workDays.join(', '), `${s.startTime} — ${s.endTime}`]))));
+  const editor = node('div');
+  root.append(card('Присутність', table(['Працівник', 'Дата', 'Початок', 'Завершення', 'Дії'], attendance.map((record) => [
+    name(record.employeeId), record.workDate, record.checkInTime, record.checkOutTime,
+    record.checkOutTime ? '—' : action('Відмітити завершення', () => {
+      editor.replaceChildren(card('Завершення робочого дня', form([{ name: 'checkOutTime', label: 'Час завершення', type: 'time' }], 'Зберегти', async (body) => {
+        await api(`/api/v1/attendance-records/${record.id}/check-out`, 'POST', body); await display(timeView);
+      })));
+    })
+  ]))), editor);
+  if (!employees.length) return root;
+  root.append(card('Новий графік', form([
+    { name: 'employeeId', label: 'Працівник', options: employeeOptions(employees) },
+    { name: 'workDays', label: 'Робочі дні (англійською, через кому)', value: 'monday,tuesday,wednesday,thursday,friday' },
+    { name: 'startTime', label: 'Початок зміни', type: 'time' }, { name: 'endTime', label: 'Завершення зміни', type: 'time' }
+  ], 'Зберегти графік', async (body) => {
+    await api('/api/v1/work-schedules', 'POST', { ...body, workDays: body.workDays.split(',').map((day) => day.trim()) }); await display(timeView);
+  })));
+  root.append(card('Відмітити початок роботи', form([
+    { name: 'employeeId', label: 'Працівник', options: employeeOptions(employees) },
+    { name: 'workDate', label: 'Дата', type: 'date' }, { name: 'checkInTime', label: 'Час початку', type: 'time' }
+  ], 'Зберегти відмітку', async (body) => { await api('/api/v1/attendance-records/check-in', 'POST', body); await display(timeView); })));
+  return root;
+}
+
 export const staffViews = {
   'Працівники': employeesView, 'Заявки': leaveView, 'Рекрутинг': recruitmentView,
-  'Документи': documentsView, 'Звіти': reportsView, 'Користувачі': usersView
+  'Документи': documentsView, 'Робочий час': timeView, 'Звіти': reportsView, 'Користувачі': usersView
 };
