@@ -8,6 +8,13 @@ function required(value, name) {
   return value.trim();
 }
 
+function calendarDate(value, name) {
+  const date = required(value, name);
+  const parsed = new Date(`${date}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsed.valueOf()) || parsed.toISOString().slice(0, 10) !== date) throw new ContractError(`${name} must be a calendar date`);
+  return date;
+}
+
 export class ContractService {
   constructor(employeeRepository, repository = new DocumentRepository()) {
     this.employeeRepository = employeeRepository;
@@ -18,10 +25,10 @@ export class ContractService {
     const employeeId = required(input?.employeeId, 'employeeId');
     const employee = await this.employeeRepository.findById(employeeId);
     if (!employee) throw new ContractError('employee not found');
-    const startDate = required(input?.startDate, 'startDate');
-    const endDate = required(input?.endDate, 'endDate');
-    const salary = Number(input?.salary);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < startDate) throw new ContractError('contract dates are invalid');
+    const startDate = calendarDate(input?.startDate, 'startDate');
+    const endDate = calendarDate(input?.endDate, 'endDate');
+    const salary = input?.salary;
+    if (endDate < startDate) throw new ContractError('contract dates are invalid');
     if (!Number.isFinite(salary) || salary <= 0) throw new ContractError('salary must be positive');
     const contract = Object.freeze({ id: randomUUID(), employeeId, startDate, endDate, salary, status: 'active' });
     await this.repository.save(contract);
@@ -40,9 +47,9 @@ export class ContractService {
 
   async terminate(id, terminationDate) {
     const contract = await this.get(id);
-    const endDate = required(terminationDate, 'terminationDate');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < contract.startDate) throw new ContractError('termination date is invalid');
     if (contract.status === 'terminated') throw new ContractError('contract is already terminated');
+    const endDate = calendarDate(terminationDate, 'terminationDate');
+    if (endDate < contract.startDate || endDate > contract.endDate) throw new ContractError('termination date must be within contract period');
     const terminated = Object.freeze({ ...contract, endDate, status: 'terminated' });
     await this.repository.save(terminated);
     return terminated;

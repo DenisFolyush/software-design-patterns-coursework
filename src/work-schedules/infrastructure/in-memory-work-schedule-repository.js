@@ -6,4 +6,6 @@ export class InMemoryWorkScheduleRepository {
   async save(workSchedule) {
     this.workSchedulesById.set(workSchedule.id, workSchedule);
   }
+
+  async findAll() { return [...this.workSchedulesById.values()]; }
 }

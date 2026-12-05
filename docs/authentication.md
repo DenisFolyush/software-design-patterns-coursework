@@ -26,7 +26,7 @@ Employee accounts require a unique existing employee ID; HR/admin accounts have 
 - Public: health, vacancy listing, candidate submission and login.
 - Admin: all business operations plus user creation.
 - HR: all business operations; cannot create users.
-- Employee: own profile, cabinet, salary and documents; own leave requests and submission. Listing leave requests automatically constrains employeeId to the authenticated employee. Submitting another employee's ID returns `403`. Leave decisions and other HR operations are forbidden.
+- Employee: own profile, cabinet, salary and documents; own leave requests and submission; read-only own schedules and attendance. Listing these records automatically constrains employeeId to the authenticated employee. Submitting another employee's ID returns `403`. Leave decisions and other HR operations are forbidden.
 
 Protected responses include `Cache-Control: no-store`. Bearer tokens are not cookies; the API does not accept a client-provided role as authorization. New private routes are denied to employee accounts by default.
 

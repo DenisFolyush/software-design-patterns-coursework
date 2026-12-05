@@ -30,4 +30,12 @@ async function leaveView(user) {
   return root;
 }
 
-export const employeeViews = { 'Мій кабінет': cabinetView, 'Мої заявки': leaveView };
+async function timeView() {
+  const [schedules, attendance] = await Promise.all([api('/api/v1/work-schedules'), api('/api/v1/attendance-records')]);
+  const root = node('div');
+  root.append(card('Мої графіки', table(['Дні', 'Зміна'], schedules.map((s) => [s.workDays.join(', '), `${s.startTime} — ${s.endTime}`]))));
+  root.append(card('Моя присутність', table(['Дата', 'Початок', 'Завершення'], attendance.map((r) => [r.workDate, r.checkInTime, r.checkOutTime]))));
+  return root;
+}
+
+export const employeeViews = { 'Мій кабінет': cabinetView, 'Мої заявки': leaveView, 'Мій графік': timeView };

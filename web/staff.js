@@ -1,13 +1,32 @@
-import { api, node, card, table, form, action, display, notify } from './app.js';
+import { api, node, card, table, form, action, display, notify, download } from './app.js';
 
 const employeeOptions = (employees) => employees.map((employee) => [employee.id, `${employee.fullName} · ${employee.position}`]);
 
 async function employeesView() {
   const [employees, departments] = await Promise.all([api('/api/v1/employees'), api('/api/v1/departments')]);
   const root = node('div');
-  root.append(card('Працівники', table(['ПІБ', 'Посада', 'Email', 'Відділ'], employees.map((employee) => [
-    employee.fullName, employee.position, employee.email, departments.find((d) => d.id === employee.departmentId)?.name ?? '—'
-  ]))));
+  const editor = node('div');
+  root.append(card('Працівники', table(['ПІБ', 'Посада', 'Email', 'Відділ', 'Дії'], employees.map((employee) => {
+    const actions = node('div', undefined, { class: 'actions' });
+    actions.append(action('Редагувати', () => {
+      editor.replaceChildren(card(`Редагування: ${employee.fullName}`, form([
+        { name: 'fullName', label: 'ПІБ', value: employee.fullName },
+        { name: 'position', label: 'Посада', value: employee.position },
+        { name: 'email', label: 'Email', type: 'email', value: employee.email },
+        { name: 'phone', label: 'Телефон', type: 'tel', value: employee.phone },
+        { name: 'departmentId', label: 'Відділ', value: employee.departmentId, options: departments.map((d) => [d.id, d.name]) }
+      ], 'Зберегти зміни', async (body) => {
+        await api(`/api/v1/employees/${employee.id}`, 'PUT', body);
+        await display(employeesView); notify('Дані працівника оновлено.');
+      }), action('Скасувати', () => editor.replaceChildren())));
+      editor.querySelector('input')?.focus();
+    }), action('Видалити', async () => {
+      if (!confirm(`Видалити запис «${employee.fullName}»? Пов’язані записи можуть заборонити видалення.`)) return;
+      await api(`/api/v1/employees/${employee.id}`, 'DELETE'); await display(employeesView);
+    }, true));
+    return [employee.fullName, employee.position, employee.email, departments.find((d) => d.id === employee.departmentId)?.name ?? '—', actions];
+  }))));
+  root.append(editor);
   root.append(card('Створити відділ', form([{ name: 'name', label: 'Назва відділу' }], 'Створити', async (body) => {
     await api('/api/v1/departments', 'POST', body); await display(employeesView); notify('Відділ створено.');
   })));
@@ -66,10 +85,21 @@ async function recruitmentView() {
 async function documentsView() {
   const [employees, contracts, orders] = await Promise.all([api('/api/v1/employees'), api('/api/v1/contracts'), api('/api/v1/personnel-orders')]);
   const root = node('div');
-  root.append(card('Контракти', table(['Працівник', 'Період', 'Зарплата', 'Статус'], contracts.map((contract) => [
+  const editor = node('div');
+  root.append(card('Контракти', table(['Працівник', 'Період', 'Зарплата', 'Статус', 'Дії'], contracts.map((contract) => [
     employees.find((e) => e.id === contract.employeeId)?.fullName ?? contract.employeeId,
-    `${contract.startDate} — ${contract.endDate}`, contract.salary, contract.status
+    `${contract.startDate} — ${contract.endDate}`, contract.salary, contract.status,
+    contract.status === 'active' ? action('Завершити контракт', () => {
+      editor.replaceChildren(card('Завершення контракту', form([
+        { name: 'terminationDate', label: 'Останній день контракту', type: 'date', min: contract.startDate, value: contract.endDate }
+      ], 'Підтвердити завершення', async (body) => {
+        if (!confirm('Завершити контракт? Ця дія змінить розрахунок контрактної зарплати.')) return;
+        await api(`/api/v1/contracts/${contract.id}/terminate`, 'POST', body); await display(documentsView);
+      }), action('Скасувати', () => editor.replaceChildren())));
+      editor.querySelector('input')?.focus();
+    }) : '—'
   ]))));
+  root.append(editor);
   root.append(card('Накази', table(['Працівник', 'Тип', 'Дата'], orders.map((order) => [
     employees.find((e) => e.id === order.employeeId)?.fullName ?? order.employeeId, order.type, order.effectiveDate
   ]))));
@@ -89,9 +119,11 @@ async function documentsView() {
 
 async function reportsView() {
   const root = card('HR-звіти');
+  const departments = await api('/api/v1/departments');
   const output = node('div');
   root.append(form([
     { name: 'report', label: 'Звіт', options: [['employees-by-department', 'Чисельність за відділами'], ['salary-expenses', 'Контрактні зарплати'], ['leave-analytics', 'Аналітика відсутностей']] },
+    { name: 'departmentId', label: 'Відділ', required: false, options: [['', 'Усі відділи'], ...departments.map((d) => [d.id, d.name])] },
     { name: 'from', label: 'З дати', type: 'date', required: false }, { name: 'to', label: 'До дати', type: 'date', required: false }
   ], 'Сформувати', async ({ report, ...filters }) => {
     const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
@@ -99,6 +131,8 @@ async function reportsView() {
     const rows = Array.isArray(result) ? result : [result];
     const columns = rows.length ? Object.keys(rows[0]) : [];
     output.replaceChildren(table(columns, rows.map((row) => columns.map((key) => row[key]))));
+    query.set('format', 'csv');
+    output.prepend(action('Завантажити CSV', () => download(`/api/v1/reports/${report}?${query}`, `${report}.csv`)));
   }), output, node('p', 'Зарплатний звіт містить суми контрактів, а не фактичні виплати. Відсутності рахуються в календарних днях.'));
   return root;
 }
@@ -116,7 +150,38 @@ async function usersView(user) {
   }));
 }
 
+async function timeView() {
+  const [employees, schedules, attendance] = await Promise.all([
+    api('/api/v1/employees'), api('/api/v1/work-schedules'), api('/api/v1/attendance-records')
+  ]);
+  const name = (id) => employees.find((e) => e.id === id)?.fullName ?? id;
+  const root = node('div');
+  root.append(card('Робочі графіки', table(['Працівник', 'Дні', 'Зміна'], schedules.map((s) => [name(s.employeeId), s.workDays.join(', '), `${s.startTime} — ${s.endTime}`]))));
+  const editor = node('div');
+  root.append(card('Присутність', table(['Працівник', 'Дата', 'Початок', 'Завершення', 'Дії'], attendance.map((record) => [
+    name(record.employeeId), record.workDate, record.checkInTime, record.checkOutTime,
+    record.checkOutTime ? '—' : action('Відмітити завершення', () => {
+      editor.replaceChildren(card('Завершення робочого дня', form([{ name: 'checkOutTime', label: 'Час завершення', type: 'time' }], 'Зберегти', async (body) => {
+        await api(`/api/v1/attendance-records/${record.id}/check-out`, 'POST', body); await display(timeView);
+      })));
+    })
+  ]))), editor);
+  if (!employees.length) return root;
+  root.append(card('Новий графік', form([
+    { name: 'employeeId', label: 'Працівник', options: employeeOptions(employees) },
+    { name: 'workDays', label: 'Робочі дні (англійською, через кому)', value: 'monday,tuesday,wednesday,thursday,friday' },
+    { name: 'startTime', label: 'Початок зміни', type: 'time' }, { name: 'endTime', label: 'Завершення зміни', type: 'time' }
+  ], 'Зберегти графік', async (body) => {
+    await api('/api/v1/work-schedules', 'POST', { ...body, workDays: body.workDays.split(',').map((day) => day.trim()) }); await display(timeView);
+  })));
+  root.append(card('Відмітити початок роботи', form([
+    { name: 'employeeId', label: 'Працівник', options: employeeOptions(employees) },
+    { name: 'workDate', label: 'Дата', type: 'date' }, { name: 'checkInTime', label: 'Час початку', type: 'time' }
+  ], 'Зберегти відмітку', async (body) => { await api('/api/v1/attendance-records/check-in', 'POST', body); await display(timeView); })));
+  return root;
+}
+
 export const staffViews = {
   'Працівники': employeesView, 'Заявки': leaveView, 'Рекрутинг': recruitmentView,
-  'Документи': documentsView, 'Звіти': reportsView, 'Користувачі': usersView
+  'Документи': documentsView, 'Робочий час': timeView, 'Звіти': reportsView, 'Користувачі': usersView
 };

@@ -29,19 +29,28 @@ function signedOut() {
   document.querySelector('#navigation').replaceChildren();
 }
 
-export async function api(path, method = 'GET', body) {
+export async function api(path, method = 'GET', body, format = 'json') {
   const response = await fetch(path, {
     method,
     headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     cache: 'no-store'
   });
-  const result = response.status === 204 ? null : await response.json();
+  const result = response.status === 204 ? null : response.ok && format === 'blob' ? await response.blob() : await response.json();
   if (!response.ok) {
     if (response.status === 401 && token) signedOut();
     throw new Error(result?.error ?? `HTTP ${response.status}`);
   }
   return result;
+}
+
+export async function download(path, filename) {
+  const blob = await api(path, 'GET', undefined, 'blob');
+  const url = URL.createObjectURL(blob);
+  const link = node('a', undefined, { href: url, download: filename });
+  document.body.append(link);
+  link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function table(headers, rows) {
@@ -82,6 +91,7 @@ export function form(fields, submitTitle, submit) {
     if (field.options) for (const [value, text] of field.options) input.append(node('option', text, { value }));
     else input.type = field.type ?? 'text';
     input.required = field.required !== false;
+    if (field.value !== undefined) input.value = field.value;
     if (field.min !== undefined) input.min = field.min;
     if (field.step !== undefined) input.step = field.step;
     label.append(input); element.append(label);
