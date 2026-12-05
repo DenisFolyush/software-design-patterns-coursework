@@ -5,9 +5,28 @@ const employeeOptions = (employees) => employees.map((employee) => [employee.id,
 async function employeesView() {
   const [employees, departments] = await Promise.all([api('/api/v1/employees'), api('/api/v1/departments')]);
   const root = node('div');
-  root.append(card('Працівники', table(['ПІБ', 'Посада', 'Email', 'Відділ'], employees.map((employee) => [
-    employee.fullName, employee.position, employee.email, departments.find((d) => d.id === employee.departmentId)?.name ?? '—'
-  ]))));
+  const editor = node('div');
+  root.append(card('Працівники', table(['ПІБ', 'Посада', 'Email', 'Відділ', 'Дії'], employees.map((employee) => {
+    const actions = node('div', undefined, { class: 'actions' });
+    actions.append(action('Редагувати', () => {
+      editor.replaceChildren(card(`Редагування: ${employee.fullName}`, form([
+        { name: 'fullName', label: 'ПІБ', value: employee.fullName },
+        { name: 'position', label: 'Посада', value: employee.position },
+        { name: 'email', label: 'Email', type: 'email', value: employee.email },
+        { name: 'phone', label: 'Телефон', type: 'tel', value: employee.phone },
+        { name: 'departmentId', label: 'Відділ', value: employee.departmentId, options: departments.map((d) => [d.id, d.name]) }
+      ], 'Зберегти зміни', async (body) => {
+        await api(`/api/v1/employees/${employee.id}`, 'PUT', body);
+        await display(employeesView); notify('Дані працівника оновлено.');
+      }), action('Скасувати', () => editor.replaceChildren())));
+      editor.querySelector('input')?.focus();
+    }), action('Видалити', async () => {
+      if (!confirm(`Видалити запис «${employee.fullName}»? Пов’язані записи можуть заборонити видалення.`)) return;
+      await api(`/api/v1/employees/${employee.id}`, 'DELETE'); await display(employeesView);
+    }, true));
+    return [employee.fullName, employee.position, employee.email, departments.find((d) => d.id === employee.departmentId)?.name ?? '—', actions];
+  }))));
+  root.append(editor);
   root.append(card('Створити відділ', form([{ name: 'name', label: 'Назва відділу' }], 'Створити', async (body) => {
     await api('/api/v1/departments', 'POST', body); await display(employeesView); notify('Відділ створено.');
   })));

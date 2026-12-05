@@ -82,6 +82,7 @@ export function form(fields, submitTitle, submit) {
     if (field.options) for (const [value, text] of field.options) input.append(node('option', text, { value }));
     else input.type = field.type ?? 'text';
     input.required = field.required !== false;
+    if (field.value !== undefined) input.value = field.value;
     if (field.min !== undefined) input.min = field.min;
     if (field.step !== undefined) input.step = field.step;
     label.append(input); element.append(label);
