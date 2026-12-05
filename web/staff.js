@@ -1,4 +1,4 @@
-import { api, node, card, table, form, action, display, notify } from './app.js';
+import { api, node, card, table, form, action, display, notify, download } from './app.js';
 
 const employeeOptions = (employees) => employees.map((employee) => [employee.id, `${employee.fullName} · ${employee.position}`]);
 
@@ -119,9 +119,11 @@ async function documentsView() {
 
 async function reportsView() {
   const root = card('HR-звіти');
+  const departments = await api('/api/v1/departments');
   const output = node('div');
   root.append(form([
     { name: 'report', label: 'Звіт', options: [['employees-by-department', 'Чисельність за відділами'], ['salary-expenses', 'Контрактні зарплати'], ['leave-analytics', 'Аналітика відсутностей']] },
+    { name: 'departmentId', label: 'Відділ', required: false, options: [['', 'Усі відділи'], ...departments.map((d) => [d.id, d.name])] },
     { name: 'from', label: 'З дати', type: 'date', required: false }, { name: 'to', label: 'До дати', type: 'date', required: false }
   ], 'Сформувати', async ({ report, ...filters }) => {
     const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
@@ -129,6 +131,8 @@ async function reportsView() {
     const rows = Array.isArray(result) ? result : [result];
     const columns = rows.length ? Object.keys(rows[0]) : [];
     output.replaceChildren(table(columns, rows.map((row) => columns.map((key) => row[key]))));
+    query.set('format', 'csv');
+    output.prepend(action('Завантажити CSV', () => download(`/api/v1/reports/${report}?${query}`, `${report}.csv`)));
   }), output, node('p', 'Зарплатний звіт містить суми контрактів, а не фактичні виплати. Відсутності рахуються в календарних днях.'));
   return root;
 }
