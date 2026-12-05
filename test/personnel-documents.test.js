@@ -25,3 +25,16 @@ test('personnel orders support hire transfer and dismissal', async () => {
   assert.equal((await service.list('employee-1')).length, 3);
   await assert.rejects(() => service.create({ employeeId: 'employee-1', type: 'promotion', effectiveDate: '2026-01-01' }), PersonnelOrderError);
 });
+
+test('contracts reject impossible dates, nonnumeric salaries and termination beyond expiry', async () => {
+  const service = new ContractService(employeeRepository);
+  const input = { employeeId: 'employee-1', startDate: '2026-01-01', endDate: '2026-12-31', salary: 1000 };
+  for (const override of [{ startDate: '2026-02-30' }, { endDate: '2026-13-01' }, { salary: true }, { salary: '1000' }]) {
+    await assert.rejects(() => service.create({ ...input, ...override }), ContractError);
+  }
+  const contract = await service.create(input);
+  for (const date of ['2026-02-30', '2027-01-01', '2025-12-31']) {
+    await assert.rejects(() => service.terminate(contract.id, date), ContractError);
+    assert.equal((await service.get(contract.id)).status, 'active');
+  }
+});

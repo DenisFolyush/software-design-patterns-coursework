@@ -164,7 +164,7 @@ test('PUT /api/v1/employees/:id updates an employee department and preserves its
 
   const response = await invokeHandler(
     handler,
-    createJsonRequest('PUT', `/api/v1/employees/${createdEmployee.id}`, updatedInput)
+    createJsonRequest('PUT', `/api/v1/employees/${createdEmployee.id}`, { ...updatedInput, id: 'attacker-selected-id' })
   );
   const updatedEmployee = JSON.parse(response.body);
 
