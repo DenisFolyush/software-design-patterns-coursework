@@ -16,7 +16,21 @@ const migrations = [
   table('work_schedules', employeeReference) +
   table('vacancies', `, department_id TEXT GENERATED ALWAYS AS (json_extract(data, '$.departmentId')) STORED NOT NULL REFERENCES departments(id)`) +
   table('applications', `, vacancy_id TEXT GENERATED ALWAYS AS (json_extract(data, '$.vacancyId')) STORED NOT NULL REFERENCES vacancies(id)`) +
-  table('contracts', employeeReference) + table('personnel_orders', employeeReference)
+  table('contracts', employeeReference) + table('personnel_orders', employeeReference),
+  `CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL CHECK(role IN ('admin', 'hr', 'employee')),
+    employee_id TEXT UNIQUE REFERENCES employees(id) ON DELETE RESTRICT,
+    CHECK((role = 'employee' AND employee_id IS NOT NULL) OR (role != 'employee' AND employee_id IS NULL))
+  );
+  CREATE TABLE sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE INDEX sessions_expiry ON sessions(expires_at);`
 ];
 
 export function openDatabase(path = ':memory:') {

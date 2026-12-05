@@ -35,7 +35,7 @@ test('all HR records and workflow updates survive reopening the database', async
     for (const table of TABLES) assert.equal((await new SqliteRepository(database, table).findAll()).length, 1, table);
     await restored.contractService.terminate(contract.id, '2026-06-30');
     assert.equal((await restored.contractService.get(contract.id)).status, 'terminated');
-    assert.equal(database.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get().count, 1);
+    assert.equal(database.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get().count, 2);
   } finally {
     database.close();
     rmSync(directory, { recursive: true });

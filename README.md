@@ -1,5 +1,7 @@
 # HR Management System
 
+Before the first production startup, create an administrator following [Authentication and roles](docs/authentication.md). Private API requests now require a bearer token.
+
 See [Recruitment API](docs/recruitment-api.md) for vacancy closure, candidate lists and review decisions.
 
 Production startup uses SQLite. See [Database setup and migrations](docs/database.md) for configuration and backups.
