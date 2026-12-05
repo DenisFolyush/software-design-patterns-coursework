@@ -15,7 +15,7 @@ export class CreateDepartmentService {
       throw new DuplicateDepartmentNameError('department name is already in use');
     }
 
-    const department = createDepartment({ id: randomUUID(), ...input });
+    const department = createDepartment({ ...input, id: randomUUID() });
     await this.departmentRepository.save(department);
     return department;
   }

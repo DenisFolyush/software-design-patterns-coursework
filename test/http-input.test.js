@@ -28,3 +28,24 @@ test('invalid bodies produce HTTP errors across business command endpoints', asy
     }
   }
 });
+
+test('clients cannot choose IDs or overwrite records through creation endpoints', async () => {
+  const handler = createAppHandler();
+  async function create(path, input) {
+    const response = { writeHead(status) { this.status = status; }, end(text) { this.body = JSON.parse(text); } };
+    await handler(request(JSON.stringify({ ...input, id: 'chosen-by-client' }), `/api/v1/${path}`), response);
+    assert.equal(response.status, 201, path);
+    assert.notEqual(response.body.id, 'chosen-by-client', path);
+    assert.match(response.body.id, /^[a-f0-9-]{36}$/);
+    return response.body;
+  }
+  const department = await create('departments', { name: 'HR' });
+  const employee = await create('employees', { fullName: 'Olena', position: 'Engineer', email: 'olena@example.com', phone: '123', departmentId: department.id });
+  const vacancy = await create('vacancies', { title: 'Engineer', description: 'Work', departmentId: department.id });
+  await create('applications', { vacancyId: vacancy.id, fullName: 'Ihor', email: 'ihor@example.com' });
+  await create('leave-requests', { employeeId: employee.id, leaveType: 'vacation', startDate: '2026-12-01', endDate: '2026-12-02' });
+  await create('work-schedules', { employeeId: employee.id, workDays: ['monday'], startTime: '09:00', endTime: '18:00' });
+  await create('attendance-records/check-in', { employeeId: employee.id, workDate: '2026-12-01', checkInTime: '09:00' });
+  const second = await create('departments', { name: 'Engineering' });
+  assert.notEqual(second.id, department.id);
+});

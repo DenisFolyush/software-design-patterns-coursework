@@ -9,7 +9,7 @@ export class SubmitLeaveRequestService {
   }
 
   async execute(input) {
-    const leaveRequest = createLeaveRequest({ id: randomUUID(), ...input });
+    const leaveRequest = createLeaveRequest({ ...input, id: randomUUID() });
     const employee = await this.employeeRepository.findById(leaveRequest.employeeId);
 
     if (!employee) {
