@@ -10,7 +10,7 @@ export class CheckInService {
   }
 
   async execute(input) {
-    const attendanceRecord = createAttendanceRecord({ id: randomUUID(), ...input });
+    const attendanceRecord = createAttendanceRecord({ ...input, id: randomUUID() });
     const employee = await this.employeeRepository.findById(attendanceRecord.employeeId);
 
     if (!employee) {

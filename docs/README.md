@@ -12,6 +12,8 @@
 
 ## Запуск і API
 
+- [Валідація та CI](validation.md).
+
 - [Демонстрація курсового](demo-runbook.md).
 - [База даних і backup](database.md).
 - [Авторизація](authentication.md).

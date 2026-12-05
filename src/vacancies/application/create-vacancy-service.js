@@ -9,7 +9,7 @@ export class CreateVacancyService {
   }
 
   async execute(input) {
-    const vacancy = createVacancy({ id: randomUUID(), ...input });
+    const vacancy = createVacancy({ ...input, id: randomUUID() });
     const department = await this.departmentRepository.findById(vacancy.departmentId);
 
     if (!department) {

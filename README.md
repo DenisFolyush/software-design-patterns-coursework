@@ -1,5 +1,7 @@
 # HR Management System
 
+Run `npm run check` for JavaScript syntax and documentation links; `npm test` runs regression tests. Both are configured in GitHub Actions.
+
 Coursework requirements, Use Cases, UML, architecture and demonstration guide: [Project documentation](docs/README.md).
 
 Working-time lists and employee access rules: [Working-time API](docs/working-time-api.md).
