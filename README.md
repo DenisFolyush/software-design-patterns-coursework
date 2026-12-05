@@ -1,5 +1,7 @@
 # HR Management System
 
+Coursework requirements, Use Cases, UML, architecture and demonstration guide: [Project documentation](docs/README.md).
+
 Working-time lists and employee access rules: [Working-time API](docs/working-time-api.md).
 
 The browser interface is served at `/` by `npm start`. Available screens and verification limits: [Web interface](docs/web-interface.md).
