@@ -27,6 +27,7 @@ export async function authorizeRequest(request, response, services) {
       return true;
     }
     const identity = sessions.authenticate(request.headers?.authorization);
+    request.authenticatedUser = identity.user;
     response.setHeader?.('cache-control', 'no-store');
     if (method === 'POST' && url.pathname === '/api/v1/auth/logout') {
       sessions.logout(identity.hash);

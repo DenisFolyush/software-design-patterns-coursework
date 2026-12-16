@@ -1,4 +1,6 @@
 import { createServer } from 'node:http';
+import { ExecuteOrderService } from '../personnel/execute-order-service.js';
+import { OrderExecutionError } from '../personnel/order-execution-policy.js';
 import { HttpInputError, readJsonBody } from '../shared/read-json-body.js';
 import { handleTimeRead } from '../work-schedules/time-read-handler.js';
 import { serveWeb } from '../web/static-handler.js';
@@ -112,6 +114,7 @@ export function createDependencies(database, { authentication = false } = {}) {
     checkOutService: new CheckOutService(attendanceRecordRepository),
     contractService,
     personnelOrdersService,
+    executeOrderService: new ExecuteOrderService(database),
     hrReportsService,
     timeRepositories: { schedules: workScheduleRepository, attendance: attendanceRecordRepository },
     vacancyLifecycle: new VacancyLifecycleService(vacancyRepository),
@@ -288,6 +291,17 @@ export function createAppHandler(dependencies = createDependencies()) {
     if (request.method === 'GET' && new URL(request.url, 'http://localhost').pathname === '/api/v1/personnel-orders') {
       const employeeId = employeeFilter(request);
       sendJson(response, 200, await dependencies.personnelOrdersService.list(employeeId)); return;
+    }
+
+    const orderExecution = new URL(request.url, 'http://localhost').pathname.match(/^\/api\/v1\/personnel-orders\/([^/]+)\/execute$/);
+    if (request.method === 'POST' && orderExecution) {
+      try {
+        sendJson(response, 200, dependencies.executeOrderService.execute(orderExecution[1], request.authenticatedUser?.id ?? null));
+      } catch (error) {
+        if (!(error instanceof OrderExecutionError)) throw error;
+        sendJson(response, error.status, { error: error.message });
+      }
+      return;
     }
 
     const employeeDocuments = request.url?.match(/^\/api\/v1\/employees\/([^/]+)\/documents$/)?.[1];

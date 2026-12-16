@@ -11,6 +11,8 @@ classDiagram
     email
     phone
     departmentId
+    employmentStatus
+    employmentEffectiveDate
   }
   class Department {
     id
@@ -69,6 +71,10 @@ classDiagram
     effectiveDate
     details
     status
+    contractId
+    departmentId
+    position
+    execution
   }
   class User {
     <<record>>
