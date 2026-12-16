@@ -56,6 +56,13 @@ test('HTTP authorization blocks anonymous access and isolates employee records',
     const contract = await call(handler, 'POST', '/api/v1/contracts', { employeeId: 'e1', startDate: '2026-01-01', endDate: '2026-12-31', salary: 1000 }, tokens.hr);
     const single = await call(handler, 'GET', `/api/v1/contracts/${contract.body.id}`, undefined, tokens.hr);
     assert.equal(single.body.id, contract.body.id);
+    const hire = await call(handler, 'POST', '/api/v1/personnel-orders', { employeeId: 'e1', type: 'hire', effectiveDate: '2026-01-01', contractId: contract.body.id }, tokens.hr);
+    assert.equal((await call(handler, 'POST', `/api/v1/personnel-orders/${hire.body.id}/execute`, {}, tokens.employee)).status, 403);
+    const execution = await call(handler, 'POST', `/api/v1/personnel-orders/${hire.body.id}/execute`, { actorId: 'spoofed' }, tokens.hr);
+    assert.equal(execution.status, 200);
+    assert.notEqual(execution.body.execution.actorId, 'spoofed');
+    assert.equal(typeof execution.body.execution.actorId, 'string');
+    assert.equal((await call(handler, 'POST', `/api/v1/personnel-orders/${hire.body.id}/execute`, {}, tokens.hr)).status, 409);
     assert.equal((await call(handler, 'POST', '/api/v1/leave-requests/anything/approve', {}, tokens.employee)).status, 403);
     assert.equal((await call(handler, 'POST', '/api/v1/auth/logout', {}, tokens.employee)).status, 204);
     assert.equal((await call(handler, 'GET', '/api/v1/auth/me', undefined, tokens.employee)).status, 401);

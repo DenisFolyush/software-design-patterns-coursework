@@ -9,7 +9,7 @@ export class CreateWorkScheduleService {
   }
 
   async execute(input) {
-    const workSchedule = createWorkSchedule({ id: randomUUID(), ...input });
+    const workSchedule = createWorkSchedule({ ...input, id: randomUUID() });
     const employee = await this.employeeRepository.findById(workSchedule.employeeId);
 
     if (!employee) {

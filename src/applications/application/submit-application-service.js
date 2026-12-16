@@ -9,7 +9,7 @@ export class SubmitApplicationService {
   }
 
   async execute(input) {
-    const application = createApplication({ id: randomUUID(), ...input });
+    const application = createApplication({ ...input, id: randomUUID() });
     const vacancy = await this.vacancyRepository.findById(application.vacancyId);
 
     if (!vacancy || vacancy.status !== 'open') {

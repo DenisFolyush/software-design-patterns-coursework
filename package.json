@@ -8,6 +8,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "check": "node scripts/check.mjs",
     "auth:bootstrap": "node src/auth/bootstrap.js",
     "start": "node src/app/server.js",
     "test": "node --test"

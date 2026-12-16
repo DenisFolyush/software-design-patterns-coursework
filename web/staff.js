@@ -6,7 +6,7 @@ async function employeesView() {
   const [employees, departments] = await Promise.all([api('/api/v1/employees'), api('/api/v1/departments')]);
   const root = node('div');
   const editor = node('div');
-  root.append(card('Працівники', table(['ПІБ', 'Посада', 'Email', 'Відділ', 'Дії'], employees.map((employee) => {
+  root.append(card('Працівники', table(['ПІБ', 'Посада', 'Email', 'Відділ', 'Кадровий стан', 'Дії'], employees.map((employee) => {
     const actions = node('div', undefined, { class: 'actions' });
     actions.append(action('Редагувати', () => {
       editor.replaceChildren(card(`Редагування: ${employee.fullName}`, form([
@@ -24,7 +24,7 @@ async function employeesView() {
       if (!confirm(`Видалити запис «${employee.fullName}»? Пов’язані записи можуть заборонити видалення.`)) return;
       await api(`/api/v1/employees/${employee.id}`, 'DELETE'); await display(employeesView);
     }, true));
-    return [employee.fullName, employee.position, employee.email, departments.find((d) => d.id === employee.departmentId)?.name ?? '—', actions];
+    return [employee.fullName, employee.position, employee.email, departments.find((d) => d.id === employee.departmentId)?.name ?? '—', employee.employmentStatus ?? 'registered', actions];
   }))));
   root.append(editor);
   root.append(card('Створити відділ', form([{ name: 'name', label: 'Назва відділу' }], 'Створити', async (body) => {
@@ -83,7 +83,7 @@ async function recruitmentView() {
 }
 
 async function documentsView() {
-  const [employees, contracts, orders] = await Promise.all([api('/api/v1/employees'), api('/api/v1/contracts'), api('/api/v1/personnel-orders')]);
+  const [employees, contracts, orders, departments] = await Promise.all([api('/api/v1/employees'), api('/api/v1/contracts'), api('/api/v1/personnel-orders'), api('/api/v1/departments')]);
   const root = node('div');
   const editor = node('div');
   root.append(card('Контракти', table(['Працівник', 'Період', 'Зарплата', 'Статус', 'Дії'], contracts.map((contract) => [
@@ -100,8 +100,12 @@ async function documentsView() {
     }) : '—'
   ]))));
   root.append(editor);
-  root.append(card('Накази', table(['Працівник', 'Тип', 'Дата'], orders.map((order) => [
-    employees.find((e) => e.id === order.employeeId)?.fullName ?? order.employeeId, order.type, order.effectiveDate
+  root.append(card('Накази', table(['Працівник', 'Тип', 'Дата', 'Статус', 'Дії'], orders.map((order) => [
+    employees.find((e) => e.id === order.employeeId)?.fullName ?? order.employeeId, order.type, order.effectiveDate, order.status,
+    order.status === 'issued' ? action('Виконати наказ', async () => {
+      if (!confirm('Виконати наказ і змінити кадровий стан? Звільнення також завершує активні контракти.')) return;
+      await api(`/api/v1/personnel-orders/${order.id}/execute`, 'POST'); await display(documentsView); notify('Наказ виконано.');
+    }) : `Виконано: ${order.execution?.executedAt ?? '—'}`
   ]))));
   if (!employees.length) { root.append(node('p', 'Спершу додайте працівника.')); return root; }
   root.append(card('Новий контракт', form([
@@ -112,8 +116,15 @@ async function documentsView() {
   root.append(card('Новий кадровий наказ', form([
     { name: 'employeeId', label: 'Працівник', options: employeeOptions(employees) },
     { name: 'type', label: 'Тип', options: [['hire', 'Прийняття'], ['transfer', 'Переведення'], ['dismissal', 'Звільнення']] },
+    { name: 'contractId', label: 'Активний контракт цього працівника', options: [['', 'Оберіть контракт'], ...contracts.filter((c) => c.status === 'active').map((c) => [c.id, `${employees.find((e) => e.id === c.employeeId)?.fullName ?? c.employeeId}: ${c.startDate} — ${c.endDate}`])] },
+    { name: 'departmentId', label: 'Новий відділ (для переведення)', required: false, options: [['', 'Не змінювати'], ...departments.map((d) => [d.id, d.name])] },
+    { name: 'position', label: 'Нова посада (для переведення)', required: false },
     { name: 'effectiveDate', label: 'Дата', type: 'date' }, { name: 'details', label: 'Примітка', required: false }
-  ], 'Зареєструвати наказ', async (body) => { await api('/api/v1/personnel-orders', 'POST', body); await display(documentsView); })));
+  ], 'Зареєструвати наказ', async (body) => {
+    if (!body.departmentId) delete body.departmentId;
+    if (!body.position) delete body.position;
+    await api('/api/v1/personnel-orders', 'POST', body); await display(documentsView);
+  })));
   return root;
 }
 
